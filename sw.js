@@ -1,6 +1,6 @@
 /* 离线缓存：先用缓存，后台更新（改版后把 VERSION 改一下） */
-const VERSION = 'n1-v2-20261201b';
-const FILES = ['./', './index.html', './css/style.css', './js/data.js', './js/data-extra.js', './js/engine.js', './js/app.js',
+const VERSION = 'n1-v3-20261202';
+const FILES = ['./', './index.html', './css/style.css', './js/data.js', './js/data-extra.js', './js/data-reading.js', './js/engine.js', './js/app.js',
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

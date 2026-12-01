@@ -129,3 +129,11 @@ table.cheat td { padding: 4px 6px; font-size: 13px; }
   .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .grid > .card { padding: 12px; }
 }
+/* 技巧 */
+.tip { padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.tip:last-of-type { border-bottom: 0; }
+.tip-h { font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.tip-n { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; align-items: center; justify-content: center; flex: none; }
+.tip-b { margin: 4px 0 0 30px; color: var(--ink); font-size: 14px; }
+details summary { cursor: pointer; margin-bottom: 6px; }
+@media (max-width: 600px) { .tabs button { font-size: 10.5px; padding: 6px 2px; } .subtabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .subtabs button { white-space: nowrap; } }

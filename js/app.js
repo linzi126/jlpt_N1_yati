@@ -27,7 +27,7 @@
   }
   tick(); setInterval(tick, 30000);
 
-  const TABS = { home: renderHome, predict: renderPredict, exam: renderExamTab, review: renderReview, strategy: renderStrategy, library: renderLibrary };
+  const TABS = { home: renderHome, predict: renderPredict, exam: renderExamTab, review: renderReview, tips: renderTips, strategy: renderStrategy, library: renderLibrary };
   $$('[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
   function show(t) {
     if (!TABS[t]) t = 'home';
@@ -265,7 +265,7 @@
     $('#ebody').innerHTML = `
     <div class="card">
       <h2>言語知識 + 読解 模拟卷</h2>
-      <p class="muted">問題1–7（44 题）加读解 2 篇。压题卷会按出题概率抽题，概率高的考点更容易被抽到。</p>
+      <p class="muted">問題1–7（约 44 题），加读解短文 2 篇、中文或長文 1 篇。压题卷会按出题概率抽题，概率高的考点更容易被抽到。</p>
       <div class="row">
         <button class="btn" data-mode="predict">压题卷</button>
         <button class="btn ghost" data-mode="random">随机卷</button>
@@ -277,7 +277,8 @@
         <button class="btn ghost sm" data-only="kanji,context,para,usage">文字词汇</button>
         <button class="btn ghost sm" data-only="order">並べ替え</button>
         <button class="btn ghost sm" data-only="passage">文章の文法</button>
-        <button class="btn ghost sm" data-only="reading">読解</button>
+        <button class="btn ghost sm" data-only="reading">短文・情報検索</button>
+        <button class="btn ghost sm" data-only="longread">中文・長文・統合・主張</button>
       </div>
     </div>
     ${history.length ? `<div class="card"><h2>历史成绩</h2><div class="tbl-wrap"><table><thead><tr><th>时间</th><th>类型</th><th>得分</th><th>折算</th></tr></thead><tbody>
@@ -297,11 +298,13 @@
     if (q.sec === 'usage') return `<b class="jp">${esc(r.w)}</b>`;
     if (q.sec === 'order') return `${esc(r.b)} ${[0, 1, 2, 3].map(k => `<span class="blank">${k === r.star ? '★' : '&nbsp;'}</span>`).join('')} ${esc(r.f)}`;
     if (q.sec === 'passage') return `（${r.n}）`;
+    if (q.sec === 'longread') return `問${r.n}　${esc(r.q)}`;
     if (q.sec === 'reading') return esc(r.q);
     return ul(r.s).replace('（　）', '<span class="blank">（　）</span>');
   }
   function preHTML(q) {
     if (q.sec === 'passage' && q.first) return `<div class="passage jp">${esc(q.raw.parent.text)}</div>`;
+    if (q.sec === 'longread' && q.first) { const p = q.raw.parent; return `<div class="passage jp"><span class="tag">${esc(p.kind)}</span> <b>${esc(p.title || '')}</b>${p.mins ? ` <span class="muted">· 建议 ${p.mins} 分钟</span>` : ''}<br>${esc(p.text).replace(/\n/g, '<br>')}</div>`; }
     if (q.sec === 'reading') return `<div class="passage jp"><span class="tag">${esc(q.raw.kind)}</span><br>${esc(q.raw.text).replace(/\n/g, '<br>')}</div>`;
     return '';
   }
@@ -312,7 +315,7 @@
       ${sec.qs.map((q, qi) => { no++; return `${preHTML(q)}
         <div class="q">
           <div class="stem">${no}. ${stemHTML(q)}</div>
-          <div class="opts ${['usage', 'reading'].includes(q.sec) ? 'col' : ''}">
+          <div class="opts ${['usage', 'reading', 'longread'].includes(q.sec) ? 'col' : ''}">
             ${q.o.map((o, oi) => {
               const cls = graded ? (oi === q.a ? 'right' : oi === q.pick ? 'bad' : '') : '';
               return `<label class="${cls}"><input type="radio" name="r-${si}-${qi}" value="${oi}" ${q.pick === oi ? 'checked' : ''} ${graded ? 'disabled' : ''}> ${oi + 1}. ${esc(o)}</label>`;
@@ -426,9 +429,10 @@ JSON 格式：
   "usage":   [{"w":"考查词","o":["例句1","例句2","例句3","例句4"],"a":0}],
   "order":   [{"b":"前半句","p":["块1","块2","块3","块4"],"f":"后半句","star":2}],
   "reading": [{"kind":"短文","text":"文章","q":"问题","o":["…","…","…","…"],"a":0,"tip":"解析"}],
+  "longread":[{"kind":"中文/長文/統合理解/主張理解","title":"标题","mins":6,"text":"文章（段落用\\n\\n分隔，下划线处用①②标记）","qs":[{"q":"问题","o":["…","…","…","…"],"a":0,"tip":"解析：答案在原文哪里"}]}],
   "listen":  [{"say":"一句口语","o":["回答1","回答2","回答3"],"a":0,"tip":"解析"}]
 }
-要求：a 为正确选项下标（0 起）；order 的 p 按正确顺序排列，star 为★所在格（0–3）；每题只有一个正确答案；干扰项要像真题一样有迷惑性。文法 20 题，其余各 6–8 题。`;
+要求：a 为正确选项下标（0 起）；order 的 p 按正确顺序排列，star 为★所在格（0–3）；每题只有一个正确答案；干扰项要像真题一样有迷惑性（绝对化、过度推论、张冠李戴、主体对调）。文法 20 题，其余各 6–8 题；longread 出 3 篇：中文（约500字，3问）、長文或主張理解（约1000字，4问）、統合理解（A/B 各约300字，2问）。`;
   }
   function ePack() {
     const packs = E.load('packs', []);
@@ -480,6 +484,7 @@ JSON 格式：
     const key = k.slice(2), q = E.findByKey(key.split('#')[0]); if (!q) return '';
     const sec = key.split(':')[0], sub = key.split('#')[1];
     if (sec === 'passage') return `<div class="passage jp">${esc(q.text)}</div><div>（${+sub + 1}）选项：${q.qs[+sub].o.map(esc).join(' / ')}</div>`;
+    if (sec === 'longread') { const sq = q.qs[+sub]; return `<details class="muted"><summary>${esc(q.kind)}「${esc(q.title || '')}」原文</summary><div class="passage jp">${esc(q.text).replace(/\n/g, '<br>')}</div></details><div class="jp">${esc(sq.q)}</div><div class="jp muted">${sq.o.map(esc).join(' / ')}</div>`; }
     if (sec === 'order') return `<div class="jp">${esc(q.b)} ＿ ＿ ★ ＿ ${esc(q.f)}</div><div class="jp muted">${q.p.map(esc).join(' / ')}</div>`;
     if (sec === 'usage') return `<div class="jp big">${esc(q.w)}</div><div class="muted">哪句用法正确？</div>`;
     if (sec === 'listen') return `<div class="jp">${esc(q.say)}</div><div class="jp muted">${q.o.map(esc).join(' / ')}</div>`;
@@ -490,6 +495,7 @@ JSON 格式：
     if (k.startsWith('g:')) { const g = GMAP[k.slice(2)]; return `<b>${esc(g.meaning)}</b><br><span class="jp">${esc(g.example)}</span>`; }
     const key = k.slice(2), q = E.findByKey(key.split('#')[0]), sec = key.split(':')[0], sub = key.split('#')[1];
     let ans, gid;
+    if (sec === 'longread') { const sq = q.qs[+sub]; return `答案：<b class="jp">${esc(sq.o[sq.a])}</b>${sq.tip ? '<br>' + esc(sq.tip) : ''}`; }
     if (sec === 'passage') { const sq = q.qs[+sub]; ans = sq.o[sq.a]; gid = sq.g; }
     else if (sec === 'order') { ans = q.p[q.star] + '（' + q.b + q.p.join('') + q.f + '）'; gid = q.g; }
     else { ans = q.o[q.a]; gid = q.g; }
@@ -620,6 +626,32 @@ JSON 格式：
       <div class="hist">${r.hist.map((h, i) => `<div class="${i >= 10 ? 'passz' : ''}" style="height:${Math.max(1, h / Math.max(...r.hist) * 100)}%"></div>`).join('')}</div>
       <div class="hist-x">${r.hist.map((_, i) => `<span>${i % 3 === 0 ? i * 10 : ''}</span>`).join('')}</div>
       <p class="muted">绿色是 ≥100 分的部分。JLPT 实际用等值换算算分，这里只是近似。</p></div>`;
+  }
+
+  /* ================= 技巧 ================= */
+  let tSub = 'speed';
+  function renderTips() {
+    const T = window.TIPS;
+    $('#tab-tips').innerHTML = subtabs(tSub, [['speed', '读解速解法'], ['steps', '各题型步骤'], ['traps', '选项陷阱'], ['exp', '高分经验'], ['dist', '题型分布·时间']]) + '<div id="tbody"></div>';
+    bindSub('#tab-tips', s => { tSub = s; renderTips(); });
+    const pairs = rows => rows.map((r, i) => `<div class="tip"><div class="tip-h"><span class="tip-n">${i + 1}</span>${esc(r[0])}</div><div class="tip-b">${esc(r[1])}</div></div>`).join('');
+    const body = {
+      speed: () => `<div class="card"><h2>中文・長文 快速找到正确答案</h2><p class="muted">读解是最容易丢分、也最拉开差距的一科。下面这些方法的核心就一点：<b>不是读完再找，而是带着问题去找</b>。</p>${pairs(T.speed)}
+        <p><a href="#" data-go="exam" data-only-link="longread">用长篇阅读题库练这些方法 →</a></p></div>`,
+      steps: () => `<div class="card"><h2>各题型的解题步骤</h2><div class="tbl-wrap"><table><thead><tr><th>题型</th><th>时间</th><th>步骤</th></tr></thead><tbody>${T.perType.map(r => `<tr><td class="jp"><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></div>
+        <h3>推荐的读解顺序</h3><ol><li>問題13 情報検索（最容易得分，先做）</li><li>問題8 短文</li><li>問題9 中文</li><li>問題11 統合理解</li><li>問題10 長文</li><li>問題12 主張理解（最难，留到最后，时间不够也能先猜）</li></ol>
+        <p class="muted">长文和主张理解分量重、难度高，放在后面做，可以保证容易的题先拿到分。</p></div>`,
+      traps: () => `<div class="card"><h2>读解选项的 6 种常见陷阱</h2><p class="muted">排除法比直接找答案更稳：先划掉中了下面任何一条的选项，剩下的再和原文对照。</p>${pairs(T.traps)}</div>`,
+      exp: () => `<div class="card"><h2>高分经验</h2><div class="note">这部分综合了高分考生普遍公认有效的备考和考场做法，<b>不是某一个人的原话</b>。</div>
+        ${T.experience.map(g => `<h3>${esc(g.title)}</h3><ul>${g.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')}</div>`,
+      dist: () => `<div class="card"><h2>题型分布</h2><div class="tbl-wrap"><table><thead><tr><th>科目</th><th>大题</th><th>题数</th><th>时间</th><th>得分</th></tr></thead><tbody>${T.distribution.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <p class="muted">言語知識和読解在同一场考试，共 110 分钟，时间由自己分配。题数每次可能略有变化，以当天的试卷为准。</p></div>
+        <div class="card"><h2>110 分钟时间分配</h2><div class="tbl-wrap"><table><thead><tr><th>部分</th><th>时间</th><th>要点</th></tr></thead><tbody>${ST.time.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <h3>读解各题型时间</h3><div class="tbl-wrap"><table><tbody>${T.perType.map(r => `<tr><td class="jp">${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table></div></div>
+        <div class="card"><h2>各大题一览</h2><div class="tbl-wrap"><table><thead><tr><th>大题</th><th>内容</th><th>题数</th><th>时间</th></tr></thead><tbody>${L.parts.map(r => `<tr><td class="jp">${r[0]}</td><td class="jp">${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div></div>`,
+    };
+    $('#tbody').innerHTML = body[tSub]();
+    $$('#tbody [data-only-link]').forEach(a => a.onclick = e => { e.preventDefault(); show('exam'); startExam('predict', [a.dataset.onlyLink], '中文・長文・統合・主張'); });
   }
 
   /* ================= 资料 ================= */

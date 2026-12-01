@@ -13,7 +13,7 @@
   E.save = (k, v) => { try { localStorage.setItem('n1_' + k, JSON.stringify(v)); } catch (e) { mem[k] = v; } };
 
   /* ---------- 题包导入（电脑端 AI 生成的 JSON） ---------- */
-  E.PACK_KEYS = { kanji: 'Q_KANJI', context: 'Q_CONTEXT', para: 'Q_PARA', usage: 'Q_USAGE', grammar: 'Q_GRAMMAR', order: 'Q_ORDER', passage: 'Q_PASSAGE', reading: 'Q_READING', listen: 'Q_LISTEN' };
+  E.PACK_KEYS = { kanji: 'Q_KANJI', context: 'Q_CONTEXT', para: 'Q_PARA', usage: 'Q_USAGE', grammar: 'Q_GRAMMAR', order: 'Q_ORDER', passage: 'Q_PASSAGE', reading: 'Q_READING', longread: 'Q_LONGREAD', listen: 'Q_LISTEN' };
   E.validatePack = function (p) {
     if (!p || typeof p !== 'object') throw new Error('不是 JSON 对象');
     let n = 0;
@@ -23,7 +23,10 @@
       p[k].forEach((q, i) => {
         const where = k + '[' + i + ']';
         if (k === 'order') { if (!Array.isArray(q.p) || q.p.length !== 4 || !(q.star >= 0 && q.star < 4)) throw new Error(where + '：p 需 4 块、star 为 0–3'); }
-        else if (k === 'passage') { if (!q.text || !Array.isArray(q.qs)) throw new Error(where + '：需要 text 和 qs'); }
+        else if (k === 'passage' || k === 'longread') {
+          if (!q.text || !Array.isArray(q.qs) || !q.qs.length) throw new Error(where + '：需要 text 和 qs');
+          q.qs.forEach((sq, j) => { if (!Array.isArray(sq.o) || !(sq.a >= 0 && sq.a < sq.o.length)) throw new Error(where + '.qs[' + j + ']：需要 o 和 a'); });
+        }
         else if (k === 'listen') { if (!q.say || !Array.isArray(q.o) || !(q.a >= 0 && q.a < q.o.length)) throw new Error(where + '：需要 say/o/a'); }
         else if (!Array.isArray(q.o) || q.o.length < 3 || !(q.a >= 0 && q.a < q.o.length)) throw new Error(where + '：需要 o（选项数组）和 a（正确索引）');
         n++;
@@ -125,7 +128,8 @@
     { key: 'grammar', title: '問題5 文法形式の判断', n: 10, src: 'Q_GRAMMAR', inst: '次の文の（　）に入れるのに最もよいものを、1・2・3・4から一つ選びなさい。' },
     { key: 'order', title: '問題6 文の組み立て', n: 5, src: 'Q_ORDER', inst: '次の文の ★ に入る最もよいものを、1・2・3・4から一つ選びなさい。' },
     { key: 'passage', title: '問題7 文章の文法', n: 1, src: 'Q_PASSAGE', inst: '次の文章を読んで、文章全体の内容を考えて、（1）から（4）の中に入る最もよいものを選びなさい。' },
-    { key: 'reading', title: '読解 練習', n: 2, src: 'Q_READING', inst: '次の文章を読んで、後の問いに対する答えとして最もよいものを選びなさい。' },
+    { key: 'reading', title: '読解 短文・情報検索', n: 2, src: 'Q_READING', inst: '次の文章を読んで、後の問いに対する答えとして最もよいものを選びなさい。' },
+    { key: 'longread', title: '読解 中文・長文・統合・主張', n: 1, src: 'Q_LONGREAD', inst: '次の文章を読んで、後の問いに対する答えとして最もよいものを、1・2・3・4から一つ選びなさい。' },
   ];
   E.SECMAP = {}; E.SECTIONS.forEach(s => E.SECMAP[s.key] = s.src); E.SECMAP.listen = 'Q_LISTEN';
 
@@ -147,8 +151,8 @@
       const qs = [];
       picked.forEach(q => {
         const key = E.qkey(sec.key, q);
-        if (sec.key === 'passage') {
-          q.qs.forEach((sq, j) => { const sh = E.shuffleOpts(sq.o, sq.a); qs.push({ sec: 'passage', key: key + '#' + j, raw: Object.assign({ parent: q, n: j + 1 }, sq), o: sh.o, a: sh.a, first: j === 0 }); });
+        if (sec.key === 'passage' || sec.key === 'longread') {
+          q.qs.forEach((sq, j) => { const sh = E.shuffleOpts(sq.o, sq.a); qs.push({ sec: sec.key, key: key + '#' + j, raw: Object.assign({ parent: q, n: j + 1 }, sq), o: sh.o, a: sh.a, first: j === 0 }); });
         } else if (sec.key === 'order') {
           const sh = E.shuffleOpts(q.p, q.star); qs.push({ sec: sec.key, key, raw: q, o: sh.o, a: sh.a });
         } else {
