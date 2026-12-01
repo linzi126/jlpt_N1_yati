@@ -1,0 +1,216 @@
+/* JLPT N1 压题系统 — 计算引擎 v2
+ * 出题概率模型 / 组卷 / 题包导入 / 间隔复习 / 合格概率模拟
+ */
+(function () {
+  const E = {};
+
+  /* ---------- 存储 ---------- */
+  const mem = {};
+  E.load = (k, d) => {
+    try { const v = localStorage.getItem('n1_' + k); return v ? JSON.parse(v) : d; }
+    catch (e) { return k in mem ? mem[k] : d; }
+  };
+  E.save = (k, v) => { try { localStorage.setItem('n1_' + k, JSON.stringify(v)); } catch (e) { mem[k] = v; } };
+
+  /* ---------- 题包导入（电脑端 AI 生成的 JSON） ---------- */
+  E.PACK_KEYS = { kanji: 'Q_KANJI', context: 'Q_CONTEXT', para: 'Q_PARA', usage: 'Q_USAGE', grammar: 'Q_GRAMMAR', order: 'Q_ORDER', passage: 'Q_PASSAGE', reading: 'Q_READING', listen: 'Q_LISTEN' };
+  E.validatePack = function (p) {
+    if (!p || typeof p !== 'object') throw new Error('不是 JSON 对象');
+    let n = 0;
+    for (const k of Object.keys(E.PACK_KEYS)) {
+      if (!p[k]) continue;
+      if (!Array.isArray(p[k])) throw new Error(k + ' 必须是数组');
+      p[k].forEach((q, i) => {
+        const where = k + '[' + i + ']';
+        if (k === 'order') { if (!Array.isArray(q.p) || q.p.length !== 4 || !(q.star >= 0 && q.star < 4)) throw new Error(where + '：p 需 4 块、star 为 0–3'); }
+        else if (k === 'passage') { if (!q.text || !Array.isArray(q.qs)) throw new Error(where + '：需要 text 和 qs'); }
+        else if (k === 'listen') { if (!q.say || !Array.isArray(q.o) || !(q.a >= 0 && q.a < q.o.length)) throw new Error(where + '：需要 say/o/a'); }
+        else if (!Array.isArray(q.o) || q.o.length < 3 || !(q.a >= 0 && q.a < q.o.length)) throw new Error(where + '：需要 o（选项数组）和 a（正确索引）');
+        n++;
+      });
+    }
+    if (!n) throw new Error('题包里没有题目');
+    return n;
+  };
+  E.applyPacks = function () {
+    E.load('packs', []).forEach(p => {
+      for (const [k, g] of Object.entries(E.PACK_KEYS)) (p[k] || []).forEach(q => window[g].push(Object.assign({ pack: p.name || 'AI题包' }, q)));
+    });
+  };
+  E.applyPacks();
+
+  /* 稳定的题目 key（题包增删后错题记录不会错位） */
+  E.qkey = function (sec, q) {
+    const s = sec + '|' + (q.s || q.w || q.b || q.say || q.text || '') + '|' + (q.o || q.p || []).join('/');
+    let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return sec + ':' + (h >>> 0).toString(36);
+  };
+  E.findByKey = function (key) {
+    const sec = key.split(':')[0], src = E.SECMAP[sec];
+    if (!src) return null;
+    return window[src].find(q => E.qkey(sec, q) === key) || null;
+  };
+
+  /* ---------- 文法出题概率 ----------
+   * ① 热度先验：π_i = S·c·mult_i·h_i^k / Σ(mult·h^k)
+   *    （S=文法题位约19，c=考点池覆盖率，h=人工热度1–5，mult=类别考点倍数）
+   * ② 历年数据收缩估计：λ_i = (T_i + β·D_i + k0·π_i) / (N + k0)
+   *    T=作正确答案次数，D=作干扰项次数，N=31 场，k0=先验相当于几场考试
+   * ③ 近期修正：上一场(2026-07)刚考过 ×r1，上上场(2025-12) ×r2
+   * ④ P_i = 1 − e^(−λ_i)
+   * 类别考点（敬语/授受/文章语法）没有逐场数据，只用 ①。
+   */
+  E.DEFAULTS = { slots: 19, coverage: 0.65, k: 2, beta: 0.4, k0: 8, r1: 0.8, r2: 0.9, vSlots: 25, vCoverage: 0.06 };
+  E.params = Object.assign({}, E.DEFAULTS, E.load('params', {}));
+
+  E.grammarPool = function () {
+    const over = E.load('heatOverride', {});
+    return window.GRAMMAR_RAW.map(r => ({
+      id: r[0], pattern: r[1], meaning: r[2], example: r[3],
+      heat: over[r[0]] != null ? over[r[0]] : r[4], baseHeat: r[4], cat: r[5], mult: r[6] || 1,
+    }));
+  };
+
+  E.predictGrammar = function () {
+    const P = E.params, pool = E.grammarPool(), N = window.HIST_SESSIONS || 31;
+    const hist = window.HIST || {}, cats = window.HIST_CATEGORY || [];
+    const sumW = pool.reduce((s, g) => s + g.mult * Math.pow(g.heat, P.k), 0);
+    pool.forEach(g => {
+      g.prior = P.slots * P.coverage * g.mult * Math.pow(g.heat, P.k) / sumW;
+      const h = hist[g.id];
+      g.T = h ? h[0] : 0; g.D = h ? h[1] : 0; g.recent = h ? h[2] || '' : '';
+      g.isCat = cats.includes(g.id);
+      if (g.isCat) g.lambda = g.prior;
+      else g.lambda = (g.T + P.beta * g.D + P.k0 * g.prior) / (N + P.k0);
+      g.recentFactor = g.recent === '2607' ? P.r1 : g.recent === '2512' ? P.r2 : 1;
+      g.lambda *= g.recentFactor;
+      g.p = 1 - Math.exp(-g.lambda);
+    });
+    return pool.sort((a, b) => b.p - a.p);
+  };
+
+  E.predictVocab = function () {
+    const P = E.params, items = [];
+    const push = (arr, type, word, ans) => arr.forEach(q => items.push({ type, word: word(q), ans: ans(q), h: q.h || 3 }));
+    push(window.Q_KANJI, '漢字読み', q => q.s.match(/【(.+?)】/)[1], q => q.o[q.a]);
+    push(window.Q_CONTEXT, '文脈規定', q => q.o[q.a], () => '');
+    push(window.Q_PARA, '言い換え', q => q.s.match(/【(.+?)】/)[1], q => '≈ ' + q.o[q.a]);
+    push(window.Q_USAGE, '用法', q => q.w, () => '');
+    const sumW = items.reduce((s, v) => s + Math.pow(v.h, P.k), 0);
+    items.forEach(v => v.p = 1 - Math.exp(-P.vSlots * P.vCoverage * Math.pow(v.h, P.k) / sumW));
+    return items.sort((a, b) => b.p - a.p);
+  };
+
+  /* ---------- 组卷 ---------- */
+  function weightedSample(arr, n, wfn) {
+    const pool = arr.map(x => ({ x, w: Math.max(0.001, wfn(x)) })), out = [];
+    while (out.length < n && pool.length) {
+      const total = pool.reduce((s, p) => s + p.w, 0);
+      let r = Math.random() * total, j = 0;
+      while (r > pool[j].w && j < pool.length - 1) { r -= pool[j].w; j++; }
+      out.push(pool[j].x); pool.splice(j, 1);
+    }
+    return out;
+  }
+  E.shuffleOpts = function (opts, ans) {
+    const idx = opts.map((_, i) => i).sort(() => Math.random() - 0.5);
+    return { o: idx.map(i => opts[i]), a: idx.indexOf(ans) };
+  };
+
+  E.SECTIONS = [
+    { key: 'kanji', title: '問題1 漢字読み', n: 6, src: 'Q_KANJI', inst: '＿＿の言葉の読み方として最もよいものを、1・2・3・4から一つ選びなさい。' },
+    { key: 'context', title: '問題2 文脈規定', n: 7, src: 'Q_CONTEXT', inst: '（　）に入れるのに最もよいものを、1・2・3・4から一つ選びなさい。' },
+    { key: 'para', title: '問題3 言い換え類義', n: 6, src: 'Q_PARA', inst: '＿＿の言葉に意味が最も近いものを、1・2・3・4から一つ選びなさい。' },
+    { key: 'usage', title: '問題4 用法', n: 6, src: 'Q_USAGE', inst: '次の言葉の使い方として最もよいものを、1・2・3・4から一つ選びなさい。' },
+    { key: 'grammar', title: '問題5 文法形式の判断', n: 10, src: 'Q_GRAMMAR', inst: '次の文の（　）に入れるのに最もよいものを、1・2・3・4から一つ選びなさい。' },
+    { key: 'order', title: '問題6 文の組み立て', n: 5, src: 'Q_ORDER', inst: '次の文の ★ に入る最もよいものを、1・2・3・4から一つ選びなさい。' },
+    { key: 'passage', title: '問題7 文章の文法', n: 1, src: 'Q_PASSAGE', inst: '次の文章を読んで、文章全体の内容を考えて、（1）から（4）の中に入る最もよいものを選びなさい。' },
+    { key: 'reading', title: '読解 練習', n: 2, src: 'Q_READING', inst: '次の文章を読んで、後の問いに対する答えとして最もよいものを選びなさい。' },
+  ];
+  E.SECMAP = {}; E.SECTIONS.forEach(s => E.SECMAP[s.key] = s.src); E.SECMAP.listen = 'Q_LISTEN';
+
+  /* mode: predict 压题卷 / random 随机卷 / wrong 错题卷 */
+  E.buildExam = function (mode, only) {
+    const pmap = {}; E.predictGrammar().forEach(g => pmap[g.id] = g.p);
+    const wrong = E.load('wrong', {}), k = E.params.k;
+    const secs = only ? E.SECTIONS.filter(s => only.includes(s.key)) : E.SECTIONS;
+    return secs.map(sec => {
+      const arr = window[sec.src];
+      const wfn = q => {
+        if (mode === 'random') return 1;
+        if (mode === 'wrong') return wrong[E.qkey(sec.key, q)] ? 100 : 0.01;
+        if (q.g && pmap[q.g] != null) return pmap[q.g];
+        return Math.pow(q.h || 3, k) / 100;
+      };
+      const n = only && only.length === 1 ? Math.min(arr.length, sec.n * 3) : sec.n;
+      const picked = weightedSample(arr, n, wfn);
+      const qs = [];
+      picked.forEach(q => {
+        const key = E.qkey(sec.key, q);
+        if (sec.key === 'passage') {
+          q.qs.forEach((sq, j) => { const sh = E.shuffleOpts(sq.o, sq.a); qs.push({ sec: 'passage', key: key + '#' + j, raw: Object.assign({ parent: q, n: j + 1 }, sq), o: sh.o, a: sh.a, first: j === 0 }); });
+        } else if (sec.key === 'order') {
+          const sh = E.shuffleOpts(q.p, q.star); qs.push({ sec: sec.key, key, raw: q, o: sh.o, a: sh.a });
+        } else {
+          const sh = E.shuffleOpts(q.o, q.a); qs.push({ sec: sec.key, key, raw: q, o: sh.o, a: sh.a });
+        }
+      });
+      return Object.assign({}, sec, { qs });
+    }).filter(s => s.qs.length);
+  };
+
+  /* ---------- 倒计时间隔复习（Leitner，自动压缩到考前一天） ---------- */
+  E.today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  E.addDays = (ds, n) => { const d = new Date(ds + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  E.examDay = () => window.EXAM.date.slice(0, 10);
+  E.daysLeft = () => Math.max(0, Math.round((new Date(E.examDay() + 'T12:00:00') - new Date(E.today() + 'T12:00:00')) / 864e5));
+  const BOX_GAP = [0, 1, 2, 3, 5];
+  E.srsGrade = function (srs, key, ok) {
+    const c = srs[key] || { box: 0 };
+    c.box = ok ? Math.min(4, c.box + 1) : 0;
+    let due = ok ? E.addDays(E.today(), BOX_GAP[c.box]) : E.today();
+    const last = E.addDays(E.examDay(), -1); // 考前一天全部再过一遍
+    if (ok && due > last && E.today() < last) due = last;
+    c.due = due; c.seen = (c.seen || 0) + 1; srs[key] = c;
+    return c;
+  };
+  /* 今日队列：到期卡片 + 新卡（高概率未掌握文法 + 错题），新卡数按剩余天数平摊 */
+  E.reviewQueue = function (srs, mastered, wrong) {
+    const today = E.today(), due = [], fresh = [];
+    const grammar = E.predictGrammar().slice(0, 60);
+    const add = (k, front) => {
+      if (srs[k]) { if (srs[k].due <= today) due.push(k); }
+      else if (front) fresh.unshift(k); else fresh.push(k);
+    };
+    grammar.forEach(g => { if (!mastered[g.id]) add('g:' + g.id); });
+    Object.keys(wrong).forEach(k => { if (E.findByKey(k.split('#')[0])) add('w:' + k, true); });
+    const days = Math.max(1, E.daysLeft() - 1);
+    const newToday = Math.max(10, Math.ceil(fresh.length / days));
+    return { due, fresh: fresh.slice(0, newToday), totalFresh: fresh.length };
+  };
+
+  /* ---------- 合格概率（蒙特卡洛） ---------- */
+  function randn() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  E.simulatePass = function (secs, opt) {
+    opt = Object.assign({ trials: 20000, sigma0: 4, adjust: 0 }, opt || {});
+    const st = secs.map(s => {
+      const p = Math.min(0.999, Math.max(0.001, s.acc));
+      return { mean: Math.min(60, Math.max(0, p * 60 + opt.adjust)), sd: Math.sqrt(3600 * p * (1 - p) / Math.max(1, s.n) + opt.sigma0 * opt.sigma0) };
+    });
+    let pass = 0, totalSum = 0; const secOk = st.map(() => 0), hist = new Array(19).fill(0), failBy = { total: 0, sec: 0 };
+    for (let t = 0; t < opt.trials; t++) {
+      let total = 0, allOk = true;
+      st.forEach((s, j) => { const x = Math.round(Math.min(60, Math.max(0, s.mean + s.sd * randn()))); total += x; if (x >= 19) secOk[j]++; else allOk = false; });
+      totalSum += total; hist[Math.min(18, Math.floor(total / 10))]++;
+      if (total >= 100 && allOk) pass++; else if (!allOk) failBy.sec++; else failBy.total++;
+    }
+    const T = opt.trials;
+    return { pPass: pass / T, expTotal: totalSum / T, secOk: secOk.map(c => c / T), means: st.map(s => s.mean), sds: st.map(s => s.sd), hist: hist.map(c => c / T), failBy: { total: failBy.total / T, sec: failBy.sec / T } };
+  };
+  E.marginal = function (secs, opt) {
+    const base = E.simulatePass(secs, opt).pPass;
+    return secs.map((s, j) => E.simulatePass(secs.map((x, k) => k === j ? Object.assign({}, x, { acc: Math.min(1, x.acc + 0.05) }) : x), Object.assign({}, opt, { trials: 10000 })).pPass - base);
+  };
+
+  window.ENGINE = E;
+})();
