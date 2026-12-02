@@ -3,8 +3,8 @@
  * - 听力音频数据（js/listen-audio-data.js，约 2MB）安装时一起缓存，离线也能练听力
  * - 只缓存文件，不碰 localStorage 里的学习记录（成绩/错题/复习进度）
  * 改版后把 VERSION 改一下即可。 */
-const VERSION = 'n1-v14-ai-assistant';
-const CORE = ['./', './index.html', './ai.html', './css/style.css', './js/data.js', './js/data-extra.js', './js/data-reading.js', './js/data-judge.js', './js/data-core.js', './js/data-vocab.js', './js/data-recent.js', './js/data-paper.js', './js/data-why.js', './js/data-frozen.js', './js/listen-audio.js', './js/engine.js', './js/app.js',
+const VERSION = 'n1-v15-ai-entry';
+const CORE = ['./', './index.html', './ai.html', './css/style.css', './js/data.js', './js/data-extra.js', './js/data-reading.js', './js/data-judge.js', './js/data-core.js', './js/data-vocab.js', './js/data-recent.js', './js/data-paper.js', './js/data-why.js', './js/data-frozen.js', './js/listen-audio.js', './js/engine.js', './js/app.js?v=15',
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 const LAZY = ['./js/listen-audio-data.js'];
 
@@ -26,6 +26,8 @@ self.addEventListener('fetch', e => {
   if (url.pathname.endsWith('/listen-audio-data.js') || url.pathname.includes('/icons/')) {
     e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(put)));
   } else {
-    e.respondWith(fetch(req).then(put).catch(() => caches.match(req, { ignoreSearch: true })));
+    const revalidate = req.mode === 'navigate' || url.pathname.endsWith('/js/app.js');
+    const current = revalidate ? fetch(req, { cache: 'no-cache' }) : fetch(req);
+    e.respondWith(current.then(put).catch(() => caches.match(req, { ignoreSearch: true })));
   }
 });

@@ -10,6 +10,10 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/style.css">
+<style>
+.top-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.top-ai { display: inline-flex; align-items: center; min-height: 34px; padding: 3px 10px; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); font-size: 13px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+</style>
 </head>
 <body>
 <header class="top">
@@ -17,7 +21,10 @@
     <h1>N1 压题系统</h1>
     <span class="sub" id="examName"></span>
   </div>
-  <div class="countdown" id="countdown"></div>
+  <div class="top-tools">
+    <a class="top-ai" href="./ai.html" target="_blank" rel="noopener noreferrer">AI 辅助</a>
+    <div class="countdown" id="countdown"></div>
+  </div>
 </header>
 
 <nav class="tabs" id="tabs">
@@ -51,6 +58,6 @@
 <script src="js/data-frozen.js"></script>
 <script src="js/listen-audio.js"></script>
 <script src="js/engine.js"></script>
-<script src="js/app.js"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>
