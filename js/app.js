@@ -117,6 +117,18 @@
         ${t.act ? `<button class="btn sm" data-act="${t.act}">开始</button>` : t.go ? `<button class="btn ghost sm" data-go="${t.go}">去看</button>` : ''}</li>`).join('')}</ul>
     </div>
 
+    <div class="card diag">
+      <h2>先做一次官方题限时诊断</h2>
+      <p class="muted sm">本系统的押题和题库只能当复习清单，判断能不能过线，要看真题难度下的限时成绩。用 JLPT 官方的《公式問題集》或一套没做过的完整模拟，按考试时间做：<b>言語知識・読解 110 分钟 + 聴解约 55 分钟</b>。三科分别记下正确率、耗时和错因。</p>
+      <ul class="sm">
+        <li>读解有题来不及看 → 优先练限时和取舍（「对策 → 读解」+ 押题卷）</li>
+        <li>聴解最弱 → 优先做一整套完整的听解（本系统只有即時応答一种题型）</li>
+        <li>文法错得多 → 「押题 → 必考清单」里没过关的考点，隔天换题再测</li>
+        <li>N1 要同时满足总分 ≥100 和三科各 ≥19，本系统的线性估分只能当参考</li>
+      </ul>
+      <div class="row"><a class="btn ghost sm" href="https://www.jlpt.jp/samples/forlearners.html" target="_blank" rel="noopener">JLPT 官方样题与问题集</a><button class="btn sm" data-go="guide:pass">填写诊断结果</button></div>
+    </div>
+
     <div class="grid4">
       <a class="kpi" href="#" data-go="review:today"><span>今日复习</span><b>${q.due.length + q.fresh.length}</b><small>张卡片</small></a>
       <a class="kpi" href="#" data-go="review:track"><span>待重测错题</span><b>${tc.retest}</b><small>巩固中 ${tc.firm}</small></a>
@@ -155,7 +167,7 @@
     return `<div class="card core">
       <div class="row between"><h2>必考 ${cs.total} 考点 · 过关进度</h2><a href="#" data-go="predict:core">清单 →</a></div>
       <p class="muted sm">必考核心 + 高概率这 ${cs.total} 个考点，覆盖了押题概率的大头。<b>做对相关题目才算过关</b>，做错会自动退回“未过关”。目标：考前全部过关。</p>
-      ${(() => { const bt = E.backtest ? E.backtest() : []; if (!bt.length) return ''; const h = bt.reduce((a, b) => a + b.hit, 0), n = bt.reduce((a, b) => a + b.n, 0); return `<p class="muted sm">回测：近 ${bt.length} 场已知的 ${n} 个文法答案里，这份清单覆盖 ${h} 个（${pct(h / n)}）。这是样本内的估计，偏乐观，<a href="#" data-go="predict:model">看依据</a>。</p>`; })()}
+      ${(() => { const bt = E.backtest ? E.backtest() : []; const c = bt.find(b => b.complete); if (!c) return ''; return `<p class="muted sm">旧题对照：唯一完整的一场（${c.s} 问题5，${c.n} 题）中，具体句型命中 ${c.spec} 题，类别（敬语、句末语气等）覆盖 ${c.cat} 题。这只描述旧题，不代表 12 月的命中率，请把清单当作复习优先级。<a href="#" data-go="predict:model">依据</a></p>`; })()}
       <div class="stack" role="img" aria-label="已过关 ${cs.pass}，未过关 ${cs.fail}，未检测 ${cs.todo}">${['pass', 'fail', 'todo'].map(k => cs[k] ? `<i class="st-${CORE_ST[k][1]}" style="flex:${cs[k]}"></i>` : '').join('')}</div>
       <div class="legend">${['pass', 'fail', 'todo'].map(k => `<span><span class="dot st-${CORE_ST[k][1]}"></span>${CORE_ST[k][0]} <b>${cs[k]}</b></span>`).join('')}</div>
       <div class="bigbtns two" style="margin-top:12px">
@@ -172,10 +184,11 @@
 
   /* 考点行（点击打开详情） */
   function grow(g, opts = {}) {
-    const ai = g.aiF > 1.001 ? `<span class="ai up" title="${esc(g.aiWhy)}">AI↑</span>` : g.aiF < 0.999 ? `<span class="ai down" title="${esc(g.aiWhy)}">AI↓</span>` : '';
+    const ai = !E.params.ai ? '' : g.aiF > 1.001 ? `<span class="ai up" title="${esc(g.aiWhy)}">AI↑</span>` : g.aiF < 0.999 ? `<span class="ai down" title="${esc(g.aiWhy)}">AI↓</span>` : '';
+    const RC = { '2607': '26/7出现', '2512': '25/12出现', '2507': '25/7出现', '2412': '24/12出现' };
     return `<div class="grow ${mastered[g.id] ? 'done' : ''}" data-g="${g.id}">
-      <div class="grow-main"><b class="jp">${esc(g.pattern)}</b> ${ai}${g.recent ? ` <span class="tag warn">${g.recent === '2607' ? '26/7考过' : '25/12考过'}</span>` : ''}<div class="muted">${esc(g.meaning)}</div></div>
-      <div class="grow-p"><span class="pval">${pct(g.p, 1)}</span><div class="pbar"><i style="width:${Math.min(100, g.p / 0.3 * 100)}%"></i></div></div>
+      <div class="grow-main"><b class="jp">${esc(g.pattern)}</b> ${ai}${g.disc ? ' <span class="tag">辨析</span>' : ''}${g.recent ? ` <span class="tag warn">${RC[g.recent] || ''}</span>` : ''}<div class="muted">${esc(g.meaning)}${g.isCat ? '' : ` · <span title="2010–2025 年作正确项 / 作干扰项的次数">正${g.T} 干${g.D}</span>`}</div></div>
+      <div class="grow-p">${g.isCat ? '<span class="pval">类别</span>' : `<span class="pval" title="平滑后的“每场作正确项”出现率">${pct(g.p, 1)}</span><div class="pbar"><i style="width:${Math.min(100, g.p / 0.15 * 100)}%"></i></div>`}</div>
       ${opts.heat ? `<select data-heat="${g.id}" title="热度">${[1, 2, 3, 4, 5].map(h => `<option ${h === g.heat ? 'selected' : ''}>${h}</option>`).join('')}</select>` : ''}
       <input type="checkbox" class="mk" data-m="${g.id}" ${mastered[g.id] ? 'checked' : ''} title="已掌握">
     </div>`;
@@ -203,7 +216,7 @@
     <div class="card fc-head">
       <h2>2026年12月 N1 出题预测</h2>
       <p class="muted sm">站在出题者的角度：先按官方题型确定每个大题的结构，再根据 2010–2025 年统计、近 4 场逐场答案和押题模型，推出“会怎么出、考哪类点、具体考哪些”。</p>
-      <div class="note sm"><b>可信度说明：</b>“题型怎么出”的把握在 80–95%；“具体考哪个句型或单词”，单个点最高也只有约 15–20%。没有人能提前知道真题。这份预测是为了让你的复习和真考的结构、考点分布尽量一致。</div>
+      <div class="note sm"><b>可信度说明：</b>“题型怎么出”的标签（几乎每场 / 多数场次 / 常见）是根据历年题目结构做的<b>经验判断，没有经过统计校准</b>；“具体考哪个句型或单词”更不确定，单个点通常只有百分之几到十几。没有人能提前知道真题。请把这页当作<b>复习优先级</b>，最好再用官方题做一次限时诊断，用结果来决定复习顺序。</div>
       ${P ? '<button class="act-btn primary" data-act="paper"><b>按这份预测做押题卷（110 分钟）</b><span>言語知識 + 読解，問題1–13 完整一套</span></button>' : ''}
     </div>
     <div class="card"><h2>問題5 文法 10 题的预测构成</h2>
@@ -213,7 +226,7 @@
     ${F.map(f => `<div class="card fc">
       <div class="row between"><h2 class="jp">${esc(f.part)}</h2><span class="tag">${f.n} 题</span></div>
       <p>${esc(f.how)}</p>
-      ${f.must.map(m => `<div class="secrow"><span>${esc(m[0])}</span><div class="pbar"><i style="width:${m[1] * 100}%"></i></div><span><b>${pct(m[1])}</b></span></div>`).join('')}
+      ${f.must.map(m => `<div class="prio-row"><span class="prio ${m[1] >= 0.9 ? 'p1' : m[1] >= 0.8 ? 'p2' : 'p3'}">${m[1] >= 0.9 ? '几乎每场' : m[1] >= 0.8 ? '多数场次' : '常见'}</span><span>${esc(m[0])}</span></div>`).join('')}
       ${f.cand ? `<div class="fc-c"><span class="muted">候选考点</span> <span class="jp">${esc(f.cand)}</span></div>` : ''}
       ${f.avoid ? `<div class="fc-c muted"><span>近期已考、出题者大概率回避</span> <span class="jp">${esc(f.avoid)}</span></div>` : ''}
       ${f.part.startsWith('問題5') ? `<div class="fc-c"><span class="muted">本系统必考 ${core.length} 考点</span> ${core.slice(0, 16).map(g => `<a href="#" class="jp" data-gl="${g.id}">${esc(g.pattern.replace(/（.*?）/g, ''))}</a>`).join('、')}… <a href="#" data-go="predict:core">全部 →</a></div>` : ''}
@@ -245,11 +258,11 @@
   function pGrammar() {
     const all = E.predictGrammar();
     const list = all.filter(g => (!pFilter.q || (g.pattern + g.meaning + g.example).includes(pFilter.q)) && (!pFilter.hideDone || !mastered[g.id]));
-    const open = JSON.parse(JSON.stringify(E.load('tierOpen', { S: 1, A: 1 })));
+    const open = JSON.parse(JSON.stringify(E.load('tierOpen', { K: 1, S: 1, A: 1 })));
     $('#pbody').innerHTML = `
     <div class="card">
       <h2>文法押题 · 分层</h2>
-      <p class="muted">按综合概率分成 4 层，复习时从上往下推进。概率综合了 2010–2025 年 31 场的出题次数、近两场回忆版，再加上 AI 对出题规律的判断（<span class="ai up">AI↑</span>/<span class="ai down">AI↓</span> 表示 AI 上调或下调，点开考点可以看理由）。<b>点任意考点</b>可以看讲解、例句和例题。</p>
+      <p class="muted">按模型给出的押题分分成 4 层，复习时从上往下推进。押题分综合了历年次数、近期回忆、人工热度和 AI 修正，<b>没有经过统计校准</b>，请当作复习优先级，不要当作命中率。概率综合了 2010–2025 年 31 场的出题次数、近两场回忆版，再加上 AI 对出题规律的判断（<span class="ai up">AI↑</span>/<span class="ai down">AI↓</span> 表示 AI 上调或下调，点开考点可以看理由）。<b>点任意考点</b>可以看讲解、例句和例题。</p>
       <div class="row" style="margin-top:8px"><input type="text" id="pq" placeholder="搜索句型/意思" value="${esc(pFilter.q)}"><label class="muted"><input type="checkbox" id="phide" ${pFilter.hideDone ? 'checked' : ''}> 隐藏已掌握</label></div>
     </div>
     ${E.TIERS.map(t => { const items = list.filter(g => g.tier === t.k), all_t = all.filter(g => g.tier === t.k), dn = all_t.filter(g => mastered[g.id]).length;
@@ -257,7 +270,7 @@
         <summary><span class="tier-badge">${t.k}</span><div><b>${t.name}</b> <span class="muted">${all_t.length} 个 · 已掌握 ${dn}</span><div class="muted">${t.desc}${all_t.length ? ` · 概率 ${pct(all_t[all_t.length - 1].p)}–${pct(all_t[0].p)}` : ''}</div></div></summary>
         <div class="glist">${items.map(g => grow(g, { heat: true })).join('') || '<p class="muted">没有匹配的考点</p>'}</div></details>`; }).join('')}
     <div class="row"><button class="btn ghost sm" id="presetheat">恢复默认热度</button><span class="muted">热度（1–5）是先验估计，可以按自己的判断调整。</span></div>`;
-    $$('#pbody details[data-tier]').forEach(d => d.ontoggle = () => { const o = E.load('tierOpen', { S: 1, A: 1 }); o[d.dataset.tier] = d.open ? 1 : 0; E.save('tierOpen', o); });
+    $$('#pbody details[data-tier]').forEach(d => d.ontoggle = () => { const o = E.load('tierOpen', { K: 1, S: 1, A: 1 }); o[d.dataset.tier] = d.open ? 1 : 0; E.save('tierOpen', o); });
     $('#pq').oninput = e => { pFilter.q = e.target.value; clearTimeout(pGrammar._t); pGrammar._t = setTimeout(() => { pGrammar(); const i = $('#pq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
     $('#phide').onchange = e => { pFilter.hideDone = e.target.checked; pGrammar(); };
     $('#presetheat').onclick = () => { E.save('heatOverride', {}); pGrammar(); };
@@ -279,8 +292,8 @@
       <h2 class="jp big">${esc(g.pattern)}</h2>
       <p class="lead">${esc(g.meaning)}</p>
       <div class="grid3">
-        <div class="kpi s"><span>12月出题概率</span><b>${pct(g.p, 1)}</b></div>
-        <div class="kpi s"><span>历年（31场）</span><b>${g.isCat ? '类别' : `${g.T}<small>答案</small> ${g.D}<small>干扰</small>`}</b></div>
+        <div class="kpi s"><span>${g.isCat ? '宽类别' : `排名 第 ${g.rank} 位`}</span><b>${g.isCat ? '每场都考' : pct(g.p, 1)}</b><small>${g.isCat ? '经验判断' : '平滑后的每场正确项率'}</small></div>
+        <div class="kpi s"><span>历年（31场）</span><b>${g.isCat ? '—' : `${g.T}<small>正确项</small> ${g.D}<small>干扰项</small>`}</b>${g.disc ? '<small>常作干扰项：适合做辨析</small>' : ''}</div>
         <div class="kpi s"><span>我的正确率</span><b>${myN ? pct(myOk / myN) : '—'}</b><small>${myN ? myN + ' 次作答' : '还没做过'}</small></div>
       </div>
       ${d.jx ? `<h3>接续</h3><p class="jp">${esc(d.jx)}</p>` : ''}
@@ -288,15 +301,16 @@
       <h3>例句</h3><p class="jp ex">${esc(g.example)}</p>
       ${d.pit ? `<h3>易错点</h3><p class="note">${esc(d.pit)}</p>` : ''}
       ${conf.length ? `<h3>易混辨析</h3>${conf.map(c => `<p><b class="jp">${esc(c[0])}</b>：${esc(c[1])}</p>`).join('')}` : ''}
-      <h3>概率是怎么来的</h3>
-      <table class="mini"><tbody>
-        <tr><td>热度先验</td><td>${g.heat} / 5</td></tr>
-        ${g.isCat ? '' : `<tr><td>历年数据</td><td>作正确答案 ${g.T} 次，作干扰项 ${g.D} 次</td></tr>`}
-        ${g.recent ? `<tr><td>近期出现</td><td>${g.recent === '2607' ? '2026年7月' : '2025年12月'}（×${g.recentFactor}）</td></tr>` : ''}
-        <tr><td>数据模型</td><td>${pct(g.pData, 1)}</td></tr>
-        <tr><td>AI 判断</td><td>${g.aiF !== 1 ? `×${g.aiF} — ${esc(g.aiWhy)}` : '不修正'}</td></tr>
-        <tr><td><b>综合</b></td><td><b>${pct(g.p, 1)}</b>（第 ${E.predictGrammar().findIndex(x => x.id === id) + 1} 名）</td></tr>
-      </tbody></table>
+      <h3>排名是怎么算的</h3>
+      ${g.isCat ? `<p class="muted sm">宽类别不是单个句型，没有逐题的历史次数，不和具体句型争清单名额。${esc(g.catNote || '')}</p>` : `<table class="mini"><tbody>
+        <tr><td>作正确项</td><td>${g.hasData ? `${g.T} 次 / 31 场（纯频次 ${pct(g.freq, 1)}）` : '历年统计表里没有这个考点的记录：可能是没考过，也可能是统计表没有收录。暂按 0 次计，分数主要来自同类平均。'}</td></tr>
+        <tr><td>作干扰项</td><td>${g.D} 次${g.disc ? '（干扰项比正确项多 → 更适合当辨析题练）' : ''}（不计入分数）</td></tr>
+        <tr><td>同类基准</td><td>「${esc(g.cat)}」类平均每场 ${pct(g.base, 1)}</td></tr>
+        <tr><td>平滑分数</td><td>(${g.T} + ${E.params.kappa} × ${(g.base * 100).toFixed(1)}%) ÷ (31 + ${E.params.kappa}) = <b>${pct(g.smooth, 1)}</b></td></tr>
+        ${g.recent ? `<tr><td>近期回忆</td><td>${({ '2607': '2026年7月', '2512': '2025年12月', '2507': '2025年7月', '2412': '2024年12月' })[g.recent]} 出现过（只作参考，不计入分数）</td></tr>` : ''}
+        ${E.params.ai && g.aiF !== 1 ? `<tr><td>AI 修正（实验）</td><td>×${g.aiF} — ${esc(g.aiWhy)}</td></tr>` : ''}
+        <tr><td><b>排名</b></td><td><b>第 ${g.rank} 位</b>（${E.params.model === 'freq' ? '纯频次' : '平滑'}模型）</td></tr>
+      </tbody></table>`}
       <h3>例题（${rel.length}）</h3>
       ${rel.length ? `<div id="gq">${rel.slice(0, 8).map((r, i) => miniQ(r, i)).join('')}</div>` : '<p class="muted">题库里暂时没有这个考点的例题。可以在「做题 → AI 题包」里让电脑上的 AI 出题。</p>'}
       <h3>真题</h3>
@@ -350,15 +364,15 @@
       if (i > 0 && K.includes(c) && s[i - 1] !== 'っ' && s[i - 1] !== 'ん') out.add(s.slice(0, i).concat('っ', s.slice(i)).join('')); // 加促音
     });
     out.delete(r);
-    let arr = [...out].sort(() => Math.random() - 0.5).slice(0, 3);
-    if (arr.length < 3) others.filter(x => x !== r && !arr.includes(x)).sort(() => Math.random() - 0.5).slice(0, 3 - arr.length).forEach(x => arr.push(x));
+    let arr = E.shuffle([...out]).slice(0, 3);
+    if (arr.length < 3) E.shuffle(others.filter(x => x !== r && !arr.includes(x))).slice(0, 3 - arr.length).forEach(x => arr.push(x));
     return arr;
   }
   function vQuestion(v, all) {
-    const same = all.filter(x => x.cat === v.cat && x.w !== v.w).sort(() => Math.random() - 0.5);
+    const same = E.shuffle(all.filter(x => x.cat === v.cat && x.w !== v.w));
     let type, ans, wrongs;
     if (v.cat === 'kanji') { type = '读音是？'; ans = v.r; wrongs = readingTraps(v.r, all.filter(x => x.r).map(x => x.r)); }
-    else if (v.eq && Math.random() < 0.6) { type = '意思最接近的是？（言い換え）'; ans = v.eq; wrongs = all.filter(x => x.eq && x.eq !== v.eq).sort(() => Math.random() - 0.5).slice(0, 3).map(x => x.eq); }
+    else if (v.eq && Math.random() < 0.6) { type = '意思最接近的是？（言い換え）'; ans = v.eq; wrongs = E.shuffle(all.filter(x => x.eq && x.eq !== v.eq)).slice(0, 3).map(x => x.eq); }
     else { type = '意思是？'; ans = v.m; wrongs = same.slice(0, 3).map(x => x.m); }
     const sh = E.shuffleOpts([ans].concat(wrongs), 0);
     return { v, type, o: sh.o, a: sh.a };
@@ -366,7 +380,7 @@
   let vq = null;
   function vQuiz(mode) {
     const all = VL(), order = { fail: 0, todo: 1, pass: 2 };
-    let pool = mode === 'all' ? all.slice().sort(() => Math.random() - 0.5) : all.filter(v => vStatus(v.w) !== 'pass').sort((a, b) => order[vStatus(a.w)] - order[vStatus(b.w)] || Math.random() - 0.5);
+    let pool = mode === 'all' ? E.shuffle(all) : E.shuffle(all.filter(v => vStatus(v.w) !== 'pass')).sort((a, b) => order[vStatus(a.w)] - order[vStatus(b.w)]);
     if (!pool.length) { alert('必背词汇已经全部过关了 🎉'); return; }
     vq = { list: pool.slice(0, 20).map(v => vQuestion(v, all)), i: 0, ok: 0, mode };
     vqRender();
@@ -497,32 +511,49 @@
   }
   function pModel() {
     const P = E.params;
+    const FZ = window.FROZEN_2612, post = E.load('postcheck', {});
+    const pool = E.predictGrammar(), cur = pool.filter(g => !g.isCat), byId = {}; pool.forEach(g => byId[g.id] = g);
     $('#pbody').innerHTML = `
     <div class="card">
-      <h2>出题概率是怎么算的</h2>
-      <ol>
-        <li><b>热度先验</b> π = S·c·mult·hᵏ / Σ(mult·hᵏ)：S≈19 个文法题位，c=考点池覆盖率，h=热度（1–5）。</li>
-        <li><b>历年数据收缩估计</b> λ = (T + β·D + k0·π) / (N + k0)：T=作正确答案次数，D=作干扰项次数，N=31 场（2010-07～2025-12）。</li>
-        <li><b>近期修正</b>：2026-07 ×r1、2025-12 ×r2、2025-07 ×r3、2024-12 ×r4（数据显示近期考过的也会再考，所以修正很弱）。</li>
-        <li><b>AI 判断</b>：AI 根据出题规律（风格变化、出题轮换、长期未考的补位、干扰项频率）给部分考点 ×0.65～×1.35 的修正，每条都写了理由。</li>
-        <li><b>概率</b> P = 1 − e<sup>−λ</sup>，再按排名分成 必考核心 12 / 高概率 20 / 备选 30 / 低概率。</li>
-      </ol>
+      <h2>押题排名是怎么算的（v2：正确项次数 + 贝叶斯平滑）</h2>
+      <p class="mono">分数 = (作正确项的次数 + κ × 同类基准) ÷ (完整场数 + κ)</p>
+      <ul>
+        <li><b>只按“作正确项”的次数排名。</b>干扰项次数不进分数，单独标成“辨析”：例如 とはいえ 正 2 / 干 7，适合练辨析；をもって 正 4 / 干 2，正确项候选排得更高。</li>
+        <li><b>贝叶斯平滑：</b>用同类考点的平均出现率平滑，只出现过一两次的不会被排得过高，没出现过的也不是 0。κ=8 相当于 8 场考试的先验。</li>
+        <li><b>宽类别单独列：</b>敬语、句末语气、授受、文章语法每场几乎都有，但不是单个句型，不占 32 项清单的名额。</li>
+        <li><b>不重复计算：</b>2024-12、2025-07、2025-12 已经包含在 2010–2025 汇总里；2026-07 回忆只能确认“出现过”，不能确认“没出现”，所以只作展示，不进分数。</li>
+        <li><b>默认关闭：</b>人工热度、AI 修正、近期回避、12 月效应。它们没有经过历史回测验证，只能作为实验选项打开。</li>
+        <li><b>暂时做不到：</b>近期加权（每 8 场减半）和按时间顺序的回测（用早期场次预测下一场）都需要<b>逐场</b>数据，现在只有汇总表，所以不提供看起来像、实际上没有意义的版本。</li>
+      </ul>
       <div class="row">
-        <label>S <input type="number" id="mS" value="${P.slots}"></label><label>c <input type="number" id="mC" value="${P.coverage}" step="0.05"></label>
-        <label>k <input type="number" id="mK" value="${P.k}" step="0.5"></label><label>β <input type="number" id="mB" value="${P.beta}" step="0.1"></label>
-        <label>k0 <input type="number" id="mK0" value="${P.k0}"></label><label>r1 <input type="number" id="mR1" value="${P.r1}" step="0.05"></label>
-        <label>r2 <input type="number" id="mR2" value="${P.r2}" step="0.05"></label><label>r3 <input type="number" id="mR3" value="${P.r3}" step="0.05"></label><label>r4 <input type="number" id="mR4" value="${P.r4}" step="0.05"></label>
-        <label class="chk"><input type="checkbox" id="mAI" ${P.ai ? 'checked' : ''}> 启用 AI 判断</label>
+        <label>模型 <select id="mModel"><option value="smooth" ${P.model === 'smooth' ? 'selected' : ''}>平滑（默认）</option><option value="freq" ${P.model === 'freq' ? 'selected' : ''}>纯频次（对照）</option></select></label>
+        <label>κ <input type="number" id="mKappa" value="${P.kappa}" step="1" min="0"></label>
       </div>
+      <details style="margin-top:8px"><summary class="muted">实验选项（未经验证，默认关闭）</summary>
+        <div class="row"><label class="chk"><input type="checkbox" id="mAI" ${P.ai ? 'checked' : ''}> AI 修正</label>
+        <label>近期回避 26/7 <input type="number" id="mR1" value="${P.r1}" step="0.05"></label><label>25/12 <input type="number" id="mR2" value="${P.r2}" step="0.05"></label>
+        <label>25/7 <input type="number" id="mR3" value="${P.r3}" step="0.05"></label><label>24/12 <input type="number" id="mR4" value="${P.r4}" step="0.05"></label></div>
+        <p class="muted sm">近期回避填 1 表示关闭。AI 修正的理由见下表。</p>
+        <div class="tbl-wrap"><table class="mini"><tbody>${Object.entries(window.AI_JUDGE).sort((a, b) => b[1][0] - a[1][0]).map(([id, [f, why]]) => GMAP[id] ? `<tr data-g="${id}" class="clk"><td class="jp"><b>${esc(GMAP[id].pattern)}</b></td><td><span class="ai ${f >= 1 ? 'up' : 'down'}">×${f}</span></td><td class="muted">${esc(why)}</td></tr>` : '').join('')}</tbody></table></div>
+      </details>
       <div class="row" style="margin-top:8px"><button class="btn" id="mSave">保存并重算</button><button class="btn ghost" id="mReset">恢复默认</button></div>
-      <h3>AI 修正了哪些考点</h3>
-      <div class="tbl-wrap"><table class="mini"><tbody>${Object.entries(window.AI_JUDGE).sort((a, b) => b[1][0] - a[1][0]).map(([id, [f, why]]) => GMAP[id] ? `<tr data-g="${id}" class="clk"><td class="jp"><b>${esc(GMAP[id].pattern)}</b></td><td><span class="ai ${f >= 1 ? 'up' : 'down'}">×${f}</span></td><td class="muted">${esc(why)}</td></tr>` : '').join('')}</tbody></table></div>
+      <p class="muted sm">数据截止：${esc(E.DATA_CUTOFF)}</p>
+    </div>
+    ${FZ ? `<div class="card">
+      <h2>冻结清单（考前固定，考后核对）</h2>
+      <p class="muted sm">冻结于 ${esc(FZ.date)} · ${esc(FZ.params)} · ${esc(FZ.cutoff)}。考后照原清单核对，不再改动，这样才能真实检验押题效果。</p>
+      <p class="muted sm">考完后，把问题5–7 里实际考到的句型勾上：</p>
+      <div class="fz">${FZ.list.map((x, i) => `<label class="fz-row"><input type="checkbox" data-pc="${x.id}" ${post[x.id] ? 'checked' : ''}><span class="muted">${i + 1}</span><span class="jp">${esc(x.pattern)}</span><span class="muted sm">正${x.T} 干${x.D} · ${(x.score * 100).toFixed(1)}%</span></label>`).join('')}</div>
+      <div class="row"><label>问题5–7 文法题总数 <input type="number" id="pcTotal" value="${post._total || 19}"></label><label>其中被清单覆盖的题数 <input type="number" id="pcCov" value="${post._cov != null ? post._cov : ''}"></label></div>
+      <div id="pcOut" class="muted"></div>
+    </div>` : ''}
+    <div class="card">
       <h3>近几场问题5 的答案是什么构成（这是押题方向调整的依据）</h3>
       ${(() => { const RA = window.RECENT_ANSWERS || [], bt = E.backtest(), B = ['N1', 'N2N3', '文末', '敬语', '接续'], BN = { N1: '经典 N1 句型', N2N3: 'N2–N3 句型', '文末': '句末语气', '敬语': '敬语・授受', '接续': '接续词' };
-        return `<div class="tbl-wrap"><table class="mini"><thead><tr><th>场次</th>${B.map(b => `<th>${BN[b]}</th>`).join('')}<th>清单命中</th></tr></thead><tbody>${RA.map((s, i) => `<tr><td>${s.s}${s.complete ? '' : '<span class="muted">（部分）</span>'}</td>${B.map(b => `<td class="num">${s.items.filter(it => it[1] === b).length || ''}</td>`).join('')}<td class="num">${bt[i].hit}/${bt[i].n}</td></tr>`).join('')}</tbody></table></div>
-        <ul class="muted sm"><li>2025年7月 问题5 的 10 个答案里，经典 N1 句型只有 2 个；其余是 N2–N3 句型、句末语气和敬语。2024年12月考生分析也说“N1 文法只出现 2 个”。</li>
-        <li>所以清单加入了“句末语气”类别和近几场实际考过的 N2–N3 句型。按近 4 场回测，覆盖率从 15% 提高到 27%（样本内估计，偏乐观）。</li>
-        <li>を受けて 在 2024年12月和2026年7月都出现过，说明刚考过的也会再考，所以“近期回避”已经调弱。</li></ul>`; })()}
+        return `<div class="tbl-wrap"><table class="mini"><thead><tr><th>场次</th>${B.map(b => `<th>${BN[b]}</th>`).join('')}<th>具体句型命中</th><th>类别覆盖</th></tr></thead><tbody>${RA.map((s, i) => `<tr><td>${s.s}${s.complete ? '' : '<span class="muted">（部分回忆）</span>'}</td>${B.map(b => `<td class="num">${s.items.filter(it => it[1] === b).length || ''}</td>`).join('')}<td class="num">${bt[i].spec}/${bt[i].n}</td><td class="num">${bt[i].cat}</td></tr>`).join('')}</tbody></table></div>
+        <ul class="muted sm"><li>2025年7月 问题5 的 10 个答案里，经典 N1 句型只有 2 个；其余是 N2–N3 句型、句末语气和敬语。2024年12月考生分析也说“N1 文法只出现 2 个”。所以清单加入了“句末语气”类别和近几场实际考过的 N2–N3 句型。</li>
+        <li>を受けて 在 2024年12月和2026年7月都出现过，说明刚考过的也会再考，所以“近期回避”已经调弱。</li></ul>
+        <div class="note sm"><b>这张表不能用来估计 12 月的命中率：</b>① 只有 2025年7月 是完整的问题5，其余三场是部分回忆；② 这些近期题目本身就参与了考点和权重的调整（样本内）；③ “敬语、句末语气”是覆盖面很宽的大类，和具体句型分开统计。要真正检验押题效果，需要完整的逐场数据，用早期场次去预测下一场，现在的数据还做不到。所以这里的分层和概率请当作<b>复习优先级</b>，不是命中保证。</div>`; })()}
       <h3>数据来源</h3>
       <ul class="muted">
         <li>历年次数：<a href="https://community.bunpro.jp/t/jlpt-n1-past-grammar-points-sorted-by-frequency/198100" target="_blank" rel="noopener">Bunpro 社区 N1 文法频次统计</a>（基于网传真题，非官方）</li>
@@ -530,8 +561,12 @@
       </ul>
       <h3>局限</h3><ul class="muted"><li>样本只有 31 场，单个考点的统计误差很大；回忆版不一定准确。</li><li>AI 判断是基于规律的推断，不是内部消息。</li><li>没有人能提前知道真题。分层的用处是决定复习顺序。</li></ul>
     </div>`;
-    $('#mSave').onclick = () => { Object.assign(E.params, { slots: +$('#mS').value, coverage: +$('#mC').value, k: +$('#mK').value, beta: +$('#mB').value, k0: +$('#mK0').value, r1: +$('#mR1').value, r2: +$('#mR2').value, r3: +$('#mR3').value, r4: +$('#mR4').value, ai: $('#mAI').checked ? 1 : 0 }); E.save('params', E.params); pSub = 'grammar'; renderPredict(); };
-    $('#mReset').onclick = () => { Object.assign(E.params, E.DEFAULTS); E.save('params', {}); pModel(); };
+    const pcUpd = () => { const n = FZ.list.filter(x => post[x.id]).length, tot = +$('#pcTotal').value || 0, cov = $('#pcCov').value === '' ? null : +$('#pcCov').value;
+      $('#pcOut').innerHTML = `清单命中率：推荐的 ${FZ.list.length} 项里实际出现了 <b>${n}</b> 项（${pct(n / FZ.list.length)}）${cov != null && tot ? `　·　试卷覆盖率：${tot} 道文法题里被清单覆盖 <b>${cov}</b> 道（${pct(cov / tot)}）` : ''}`; };
+    if (FZ) { pcUpd(); $$('#pbody [data-pc]').forEach(c => c.onchange = () => { if (c.checked) post[c.dataset.pc] = 1; else delete post[c.dataset.pc]; E.save('postcheck', post); pcUpd(); });
+      ['#pcTotal', '#pcCov'].forEach(s => $(s).oninput = () => { post._total = +$('#pcTotal').value; post._cov = $('#pcCov').value === '' ? null : +$('#pcCov').value; E.save('postcheck', post); pcUpd(); }); }
+    $('#mSave').onclick = () => { Object.assign(E.params, { model: $('#mModel').value, kappa: Math.max(0, +$('#mKappa').value || 0), r1: +$('#mR1').value || 1, r2: +$('#mR2').value || 1, r3: +$('#mR3').value || 1, r4: +$('#mR4').value || 1, ai: $('#mAI').checked ? 1 : 0, v: 2 }); E.save('params', E.params); pSub = 'grammar'; renderPredict(); };
+    $('#mReset').onclick = () => { Object.assign(E.params, E.DEFAULTS); E.save('params', E.DEFAULTS); pModel(); };
     bindG('#pbody');
   }
 
@@ -555,7 +590,8 @@
     </div>` : ''}
     <div class="card">
       <h2>其他整套模拟</h2>
-      <p class="muted">問題1–7（约 44 题）+ 读解短文 2 篇 + 中文或長文 1 篇，每次从题库里重新抽题。</p>
+      <p class="muted">問題1–7（约 44 题）+ 读解按真题结构（問題8–13），每次从题库里重新抽题。</p>
+      ${(() => { const st = E.readingStock(), Q = Object.assign({}, E.READ_QUOTA.reading, E.READ_QUOTA.longread), lack = Object.entries(Q).filter(([k, n]) => (st[k] || 0) < n); return lack.length ? `<div class="note sm">读解题库还不够一整套：${lack.map(([k, n]) => `${k} ${st[k] || 0}/${n}`).join('、')}（篇）。整套模拟的读解会偏少，容易低估真实的时间压力。<b>读解的限时练习请用官方题或「押题卷」</b>，也可以在「AI 题包」里补充长文。</div>` : ''; })()}
       <div class="bigbtns">
         <button class="bigbtn" data-mode="predict"><b>概率抽题卷</b><span>按出题概率抽题</span></button>
         <button class="bigbtn" data-mode="random"><b>随机卷</b><span>均匀抽题</span></button>
@@ -663,7 +699,7 @@
     const wrongN = total - correct;
     // 押题卷：分别估算言語知識（問題1–7）和読解（問題8–13）的得分
     let partHTML = '';
-    if (exam.isPaper) {
+    if (exam.some(s => s.part === 'rd') && exam.some(s => s.part === 'lk')) {
       const part = k => { const ss = exam.filter(s => s.part === k), c = ss.reduce((a, s) => a + s.qs.filter(q => q.pick === q.a).length, 0), n = ss.reduce((a, s) => a + s.qs.length, 0); return { c, n, sc: Math.round(c / n * 60) }; };
       const lk = part('lk'), rd = part('rd');
       const row = (name, p) => `<div class="secrow"><span><b>${name}</b></span><div class="pbar"><i style="width:${p.sc / 60 * 100}%"></i></div><span><b>${p.sc}</b>/60 ${p.sc >= 19 ? '<span class="tag ok">≥19</span>' : '<span class="tag warn">&lt;19</span>'}</span></div>`;
@@ -765,7 +801,7 @@
     if (!lsState) {
       let arr = window.Q_LISTEN.slice();
       if (lsOnly) { const want = new Set(lsOnly); arr = arr.filter(q => want.has(E.qkey('listen', q))); }
-      arr = arr.sort(() => Math.random() - 0.5).slice(0, 10);
+      arr = E.shuffle(arr).slice(0, 10);
       lsState = { i: 0, score: 0, retest: !!lsOnly, qs: arr.map(q => {
         const key = E.qkey('listen', q), m = (window.LISTEN_AUDIO || {})[key];
         if (m && m.order && m.order.length === q.o.length) return { raw: q, key, audio: m.f, o: m.order.map(i => q.o[i]), a: m.order.indexOf(q.a) };
@@ -933,23 +969,43 @@ JSON 格式：
 
   /* ---- 错题追踪 ---- */
   const STATE = { retest: ['待重测', 'critical', '答错后还没重新做对'], firm: ['巩固中', 'warning', `已连续答对 1 次，再对 ${E.MASTER_STREAK - 1} 次就算掌握`], done: ['已掌握', 'good', `连续答对 ${E.MASTER_STREAK} 次，已移出错题本`] };
+  let trackSec = '';
   function rTrack() {
-    const tc = trackCounts();
+    const tc = trackCounts(), picks = lastPicks();
     const keys = trackF === 'done' ? Object.keys(fixed).sort((a, b) => (fixed[b] || '').localeCompare(fixed[a] || '')) : Object.keys(wrong).filter(k => E.trackState(qstats, k) === trackF).sort((a, b) => wrong[b] - wrong[a]);
-    const valid = keys.filter(k => cardFront('w:' + k));
+    const all = keys.map(k => ({ k, A: analyze(k, picks[k]) })).filter(x => x.A);
+    const secs = [...new Set(all.map(x => x.A.sec))];
+    const list = trackSec ? all.filter(x => x.A.sec === trackSec) : all;
+    // 错因分布（只统计“你选错的那个选项”属于哪类陷阱）
+    const dist = {}; all.forEach(x => { if (x.A.err) dist[x.A.err.tag] = (dist[x.A.err.tag] || 0) + 1; });
+    const distArr = Object.entries(dist).sort((a, b) => b[1] - a[1]), distMax = distArr.length ? distArr[0][1] : 1;
     $('#rbody').innerHTML = `
     <div class="card">
       <h2>错题追踪</h2>
-      <p class="muted">做错的题不是看一遍解析就算会了。这里会持续跟踪：重新出题，<b>连续答对 ${E.MASTER_STREAK} 次</b>才算真正掌握。</p>
+      <p class="muted">每道错题都有<b>错因、出题意图、解题步骤、逐项分析</b>。看完分析后重做，<b>连续答对 ${E.MASTER_STREAK} 次</b>才算真正掌握。</p>
       ${masteryBar(tc)}
       <div class="seg">${Object.entries(STATE).map(([k, s]) => `<button data-tf="${k}" class="${trackF === k ? 'on' : ''}"><span class="dot st-${s[1]}"></span>${s[0]} ${tc[k]}</button>`).join('')}</div>
-      ${trackF !== 'done' && valid.length ? `<div class="row"><button class="btn" id="rtAll">重测这 ${valid.length} 道题</button></div>` : ''}
+      ${secs.length > 1 ? `<div class="chips filt">${['', ...secs].map(s => `<span class="clk ${trackSec === s ? 'on' : ''}" data-ts="${s}">${s ? SECNAME[s] : '全部题型'}</span>`).join('')}</div>` : ''}
+      ${distArr.length ? `<h3>你的错因分布</h3><p class="muted sm">统计的是你选错的那个选项属于哪类陷阱。排在最上面的，就是最该针对练的。</p>
+        ${distArr.map(([t, n]) => `<div class="secrow"><span>${esc(t)}</span><div class="pbar"><i style="width:${n / distMax * 100}%"></i></div><span>${n} 题</span></div>`).join('')}` : ''}
+      ${trackF !== 'done' && list.length ? `<div class="row"><button class="btn" id="rtAll">重测这 ${list.length} 道题</button><button class="btn ghost" id="rtSim">按这些考点出新题</button></div>` : ''}
     </div>
-    ${valid.length ? valid.map(k => { const s = qstats[k]; return `<div class="card q"><div class="row between"><span class="muted">${SECNAME[k.split(':')[0]] || ''}</span><span class="pill st-${STATE[trackF][1]}">${STATE[trackF][0]}</span></div>
-      <div class="stem">${cardFront('w:' + k)}</div><div class="exp">${cardBack('w:' + k)}</div>
-      <div class="muted sm">${s ? `作答 ${s.n} 次 · 答对 ${s.ok} 次 · 连对 ${s.streak} 次 · 最近 ${s.last || ''}` : `错 ${wrong[k] || 0} 次`}${trackF === 'done' ? ` · ${fixed[k]} 掌握` : ''}</div></div>`; }).join('') : `<div class="card"><p class="muted">${trackF === 'retest' ? '没有待重测的题。' : trackF === 'firm' ? '没有巩固中的题。' : '还没有攻克的错题，去重测吧。'}</p></div>`}`;
+    ${list.length ? list.map(({ k, A }, i) => { const s = qstats[k], pick = picks[k], v = qView(k, pick, i + 1); if (!v) return '';
+      return `<div class="card q pq tq is-bad">
+        <div class="row between"><span><span class="tag">${SECNAME[A.sec] || ''}</span>${A.err ? ` <span class="tag warn">${esc(A.err.tag)}</span>` : ''}</span><span><span class="pill st-${STATE[trackF][1]}">${STATE[trackF][0]}</span></span></div>
+        ${v.html}
+        ${A.err ? `<div class="tq-err"><b>错因：</b>${pick ? `你选了「<span class="jp">${esc(pick)}</span>」—— ` : ''}${A.err.text}</div>` : ''}
+        <details class="xp"><summary>完整分析：出题意图 · 解题步骤 · 逐项分析</summary>${analysisHTML(A)}</details>
+        <div class="row tq-act"><span class="muted sm">${s ? `作答 ${s.n} 次 · 对 ${s.ok} · 连对 ${s.streak}` : `错 ${wrong[k] || 0} 次`}${trackF === 'done' ? ` · ${fixed[k]} 掌握` : ''}</span>
+          <span><button class="btn ghost sm" data-redo="${k}">重做这题</button>${A.sec !== 'listen' ? ` <button class="btn ghost sm" data-sim="${k}">同考点新题</button>` : ''}</span></div>
+      </div>`; }).join('') : `<div class="card"><p class="muted">${trackF === 'retest' ? '没有待重测的题。' : trackF === 'firm' ? '没有巩固中的题。' : '还没有攻克的错题，去重测吧。'}</p></div>`}`;
     $$('#rbody [data-tf]').forEach(b => b.onclick = () => { trackF = b.dataset.tf; rTrack(); });
-    const ra = $('#rtAll'); if (ra) ra.onclick = () => startRetest(valid, '错题重测（' + STATE[trackF][0] + '）');
+    $$('#rbody [data-ts]').forEach(b => b.onclick = () => { trackSec = b.dataset.ts; rTrack(); });
+    $$('#rbody .xp').forEach(d => d.ontoggle = () => { if (d.open) d.closest('.pq').classList.add('reveal'); });
+    $$('#rbody [data-redo]').forEach(b => b.onclick = () => startRetest([b.dataset.redo], '重做错题'));
+    $$('#rbody [data-sim]').forEach(b => b.onclick = () => { const r = E.buildSimilar([b.dataset.sim], qstats); if (!r.total) return alert('题库里暂时没有同考点的新题，可以在「练习 → AI 题包」让电脑上的 AI 出类题。'); startExam('similar', null, '同考点新题', r.exam); });
+    const ra = $('#rtAll'); if (ra) ra.onclick = () => startRetest(list.map(x => x.k), '错题重测（' + STATE[trackF][0] + '）');
+    const rs = $('#rtSim'); if (rs) rs.onclick = () => { const r = E.buildSimilar(list.map(x => x.k), qstats); if (!r.total) return alert('题库里暂时没有同考点的新题。'); startExam('similar', null, '同考点新题（错题追踪）', r.exam); };
   }
   function masteryBar(tc) {
     const tot = tc.retest + tc.firm + tc.done;
@@ -1063,6 +1119,135 @@ ${lines || '无'}
 【新题 JSON 格式】
 ${aiPrompt().split('JSON 格式：')[1]}`;
   }
+  /* ================= 错题分析：出题意图 · 解题步骤 · 逐项分析 · 错因 ================= */
+  /* 读音陷阱分类：把错误读音和正确读音比较 */
+  function kanaTrap(ans, o) {
+    const V = 'かがきぎくぐけげこごさざしじすずせぜそぞただちぢつづてでとどはばひびふぶへべほぼぱば', dv = {};
+    for (let i = 0; i < V.length; i += 2) { dv[V[i + 1]] = V[i]; }
+    const plain = s => [...s].map(c => dv[c] || c).join('');
+    if (o.length === ans.length && plain(o) === plain(ans)) {
+      const i = [...o].findIndex((c, k) => c !== [...ans][k]);
+      return ['浊音陷阱', `把「${[...ans][i]}」换成了「${[...o][i]}」（清音、浊音互换）。`];
+    }
+    if (o.replace(/[うい]/g, '') === ans.replace(/[うい]/g, '')) return ['长音陷阱', o.length > ans.length ? '多加了长音「う」。' : '少了长音「う」。'];
+    if (o.replace(/[っつ]/g, '') === ans.replace(/[っつ]/g, '')) return ['促音陷阱', o.includes('っ') && !ans.includes('っ') ? '多加了促音「っ」。' : '少了促音「っ」（或写成了「つ」）。'];
+    if (o.replace(/[ゃゅょ]/g, m => ({ ゃ: 'や', ゅ: 'ゆ', ょ: 'よ' })[m]) === ans.replace(/[ゃゅょ]/g, m => ({ ゃ: 'や', ゅ: 'ゆ', ょ: 'よ' })[m])) return ['拗音陷阱', '大小写的「ゃゅょ」搞混了。'];
+    return ['读音混淆', '这是另一种读法（或别的词的读音）。'];
+  }
+  /* 空格前的形式提示（帮助判断接续） */
+  function blankClue(s) {
+    const i = s.search(/（\s*）/); if (i <= 0) return '';
+    const before = s.slice(Math.max(0, i - 6), i), c = before.slice(-1);
+    let t = '';
+    if (/[一-鿿゠-ヿ]/.test(c)) t = '名词（或汉字词）';
+    else if (c === 'の') t = '名词＋の';
+    else if (/ない$/.test(before)) t = 'ない形';
+    else if (/[たっだ]$/.test(before) && c !== 'て') t = 'た形';
+    else if (c === 'て' || c === 'で') t = 'て形';
+    else if (c === 'ば') t = '假定形（～ば）';
+    else if (/[うくぐすつぬぶむる]/.test(c)) t = '动词辞书形';
+    else if (c === 'い') t = '形容词 或 动词ます形';
+    else if (c === 'に') t = '名词＋に／动词ます形＋に';
+    else if (/[らりれろ]/.test(c)) t = '动词词干（ます形等）';
+    return t ? `空格前是「…${before}」，接续是 <b>${t}</b>。先用接续排除不合语法的选项。` : '';
+  }
+  function readType(q, kind) {
+    if (kind === '情報検索') return 'info';
+    if (/AとB/.test(q)) return 'compare';
+    if (/なぜ|理由/.test(q)) return 'why';
+    if (/[①-⑩]/.test(q)) return 'under';
+    if (/最も言いたい|主張|考えに合う|考えに最も近い|筆者の考え/.test(q)) return 'main';
+    return 'detail';
+  }
+  const READ_INTENT = {
+    under: ['下划线题', '考能不能在原文里找到下划线的具体所指或含义。干扰项大多是“原文里有，但位置不对”（张冠李戴）。', ['先看下划线所在句，再往前读 1–2 句', '指示词（これ・その・そうした）要找它指代的内容', '把候选答案代回下划线，看意思是否通顺']],
+    why: ['理由题', '考因果关系。答案通常在「から・ため・のは～からだ」附近，干扰项常把结果当成原因，或者拿原文没说的常识当理由。', ['在原文里找到问题对应的那一句', '找表示原因的「から・ため・ので」', '确认选项说的是“原因”，而不是“结果”']],
+    main: ['主旨题', '考作者的最终主张。干扰项多是“过度推论”“过度否定”“只说了一半”，或者把作者让步承认的部分当成主张。', ['先读最后一段，找「のではないだろうか・べきだ・こそ」', '「もちろん～が」「確かに～。しかし」：转折之后才是主张', '划掉有“绝对化、过度否定”的选项']],
+    compare: ['统合比较题', '考两篇文章的异同。“共同点”必须两篇都提到；“各自主张”看每篇的最后一句。', ['确认问的是共同点还是不同点', '每个选项分别去 A、B 里核对，打 ○ ×', '主张题对照两篇最后一句']],
+    info: ['信息检索题', '考按条件逐条核对。陷阱几乎都在例外条款里（「・」「※」「ただし」「なお」）。', ['先把问题里的条件圈出来（年龄、住址、日期、费用、携带物）', '在资料里逐条核对', '最后专门看一遍例外条款']],
+    detail: ['细节题', '考细节是否与原文一致。干扰项多是“原文没说”或“与原文相反”。', ['在原文里找到对应的段落', '逐个选项和原文对照', '常识上对、但原文没写的选项不能选']],
+  };
+  function analyze(key, pick) {
+    const base = key.split('#')[0], sec = base.split(':')[0], sub = key.split('#')[1], q = E.findByKey(base);
+    if (!q) return null;
+    const sq = sub != null && q.qs ? q.qs[+sub] : q;
+    const orig = sec === 'order' ? q.p : sq.o, ans = sec === 'order' ? q.p[q.star] : sq.o[sq.a];
+    const g = sq.g && GMAP[sq.g], d = g ? ((window.GDETAIL || {})[g.id] || {}) : {};
+    const A = { sec, intent: '', steps: [], opts: [], g, d, basis: sq.tip || sq.exp || '' };
+    const opt = (t, note, tag) => A.opts.push({ t, note, tag: tag || '', ans: t === ans, pick: t === pick });
+    if (sec === 'kanji') {
+      const w = (q.s.match(/【(.+?)】/) || [])[1];
+      A.intent = `考「${w}」的读音。出题者把正确读音做了浊音、长音、促音的变化来设陷阱，看你是不是真的记准了。`;
+      A.steps = ['先排除明显不存在的读音', '比较剩下几个选项在浊音、长音、促音上的差别', `回忆这个词的固定读法：${w} ＝ ${ans}`];
+      orig.forEach(o => { if (o === ans) opt(o, `正确读音：${w}（${ans}）。`); else { const [t, n] = kanaTrap(ans, o); opt(o, n, t); } });
+    } else if (sec === 'para') {
+      const w = (q.s.match(/【(.+?)】/) || [])[1], v = VL().find(x => x.w === w);
+      A.intent = `考「${w}」的近义说法（言い換え）。正确选项通常是更常用、能直接替换的说法。`;
+      A.steps = [`先确定「${w}」的意思${v ? `：${v.m}` : ''}`, '找意思最接近、能直接放进原句的选项', '代回原句确认通顺'];
+      orig.forEach(o => o === ans ? opt(o, `「${w}」≈「${ans}」，代入原句意思不变。`) : opt(o, `意思和「${w}」不同，代入后句子意思变了。`, '近义辨析'));
+    } else if (sec === 'context') {
+      A.intent = '考词语和上下文的搭配。四个选项意思可能都差不多，但只有一个能和句子里的关键词自然搭配。';
+      A.steps = ['找空格前后和它搭配的关键词', '把四个选项逐个代入', '选固定搭配或者最自然的说法'];
+      orig.forEach(o => { const v = VL().find(x => x.w === o); o === ans ? opt(o, `代入：「${q.s.replace(/（\s*）/, '【' + ans + '】')}」，搭配自然。`) : opt(o, `「${o}」${v ? `（${v.m}）` : ''}放进句子后搭配不自然。`, '搭配不熟'); });
+    } else if (sec === 'usage') {
+      const W = (window.WHY_USAGE || {})[q.w] || [];
+      A.intent = `考「${q.w}」的正确用法。错误的句子多是“意思像，但搭配不对”，或者和形近词、同音词混淆。`;
+      A.steps = [`先确定「${q.w}」的意思和词性`, '看每句里它和前后词的搭配是否成立', '把错误句里的它换成别的词，判断原句应该用哪个词'];
+      orig.forEach((o, i) => o === ans ? opt(o, '用法正确。') : opt(o, W[i] || '搭配或语义不对。', /形近|同音/.test(W[i] || '') ? '形近词混淆' : '用法搭配'));
+    } else if (sec === 'grammar' || sec === 'passage') {
+      const C = window.CONN || {}, isConn = sec === 'passage' && orig.some(o => C[o]);
+      if (isConn) {
+        A.intent = '考文章前后的逻辑关系。先判断空格前后是什么关系（逆接、因果、换言、补充、对比），再选对应的接续词。';
+        A.steps = ['读空格前后各一句', '判断两句的关系：相反？因果？换个说法？补充？对比？', `选表示这种关系的词：「${ans}」＝${C[ans] || ''}`];
+      } else {
+        A.intent = g ? `考「${g.pattern}」（${g.meaning}）。干扰项是接续相似、意思不同的句型，要靠前后文的意思来区分。` : (sec === 'passage' ? '考文章的句末表达：要看作者在这里的立场和语气。' : '考句型和语气的判断。');
+        const clue = sec === 'grammar' ? blankClue(q.s) : '';
+        A.steps = [clue || '先看空格前的形式，用接续排除不合语法的选项', g ? `看前后文的意思关系：这里需要“${g.meaning}”的意思` : '看前后文的意思关系和说话人的语气', d.jx ? `核对接续：${d.jx}` : '', sec === 'grammar' ? `代入确认：「${q.s.replace(/（\s*）/, '【' + ans + '】')}」` : `代入确认：「${ans}」`].filter(Boolean);
+      }
+      orig.forEach(o => {
+        const pg = optMeaning(o);
+        if (o === ans) opt(o, isConn ? `${C[o]}，和前后文的关系一致。` : g ? `「${g.pattern}」：${g.meaning}，放进句子意思通顺。` : '放进句子语法和意思都通顺。');
+        else if (isConn && C[o]) opt(o, `「${o}」表示${C[o]}，和这里前后文的关系不符。`, '逻辑关系判断错');
+        else if (pg) opt(o, `「${o}」是 ${pg.pattern}，意思是“${pg.meaning}”，放在这里意思不通。`, '句型意思混淆');
+        else if ((window.EXPR || {})[o]) opt(o, `「${o}」意思是“${window.EXPR[o]}”，和这里前后文的关系或语气不符。`, '句型意思混淆');
+        else opt(o, `「${o}」放进句子后，语法或意思不通。`, g && (g.id === 'keigo' || g.id === 'jujyu') ? '敬语・授受方向错' : '形式不熟');
+      });
+    } else if (sec === 'order') {
+      A.intent = '考句子结构：能不能找出固定的语法块，并按日语语序把句子排完整。' + (g ? `关键语法块是「${g.pattern}」。` : '');
+      A.steps = ['先找能连在一起的块（助词＋动词、固定句型）', `排出完整句子：「${q.b}${q.p.join('')}${q.f}」`, `★ 在第 ${q.star + 1} 格，对应「${ans}」`];
+      orig.forEach((o, i) => o === ans ? opt(o, `在第 ${i + 1} 格，正好是★的位置。`) : opt(o, `在第 ${i + 1} 格，不在★的位置。`, '语序判断错'));
+    } else if (sec === 'reading' || sec === 'longread') {
+      const t = readType(sq.q || '', q.kind), RI = READ_INTENT[t], W = (window.WHY_READ || {})[ans] || [];
+      A.intent = `【${RI[0]}】${RI[1]}`;
+      A.steps = RI[2];
+      orig.forEach((o, i) => { if (o === ans) opt(o, '与原文一致。'); else { const n = W[i] || '与原文不符。', m = n.match(/【(.+?)】/); opt(o, n.replace(/【.+?】/, '').trim() || '与原文不符。', m ? m[1] : '与原文不符'); } });
+    } else if (sec === 'listen') {
+      A.intent = '考能不能听懂说话人的意图（请求、抱怨、客套、反语），再选出自然的回应。干扰项常常重复原句里的词，但意思对不上。';
+      A.steps = ['先判断说话人想干什么：请求？道歉？抱怨？夸奖？', '注意惯用表达的真实意思（例如「大目に見る」「荷が重い」）', '选能接上这个意图的回答'];
+      orig.forEach(o => o === ans ? opt(o, sq.tip || '回应了说话人的意图。') : opt(o, '和说话人的意图对不上（常见的是重复了原句里的词，但意思不对）。', '没听出意图'));
+    }
+    const p = A.opts.find(x => x.pick && !x.ans);
+    A.err = !pick ? { tag: '未作答', text: '这道题没有作答。考场上任何一题都要猜一个，答错不扣分。' } : p ? { tag: p.tag || '错误', text: p.note } : null;
+    return A;
+  }
+  function analysisHTML(A) {
+    if (!A) return '<p class="muted">找不到这道题的数据。</p>';
+    return `<div class="an">
+      ${A.err ? `<div class="an-err"><span class="pill st-critical">${esc(A.err.tag)}</span> ${A.err.text}</div>` : ''}
+      <div class="an-sec"><h4>① 出题意图</h4><p>${A.intent}</p></div>
+      <div class="an-sec"><h4>② 怎样得出正确答案</h4><ol>${A.steps.map(s => `<li>${s}</li>`).join('')}</ol></div>
+      <div class="an-sec"><h4>③ 逐项分析</h4>${A.opts.map(o => `<div class="an-opt ${o.ans ? 'ok' : 'ng'} ${o.pick ? 'mine' : ''}">
+        <div class="an-o"><b>${o.ans ? '✔' : '✘'}</b> <span class="jp">${esc(o.t)}</span>${o.pick ? ' <span class="tag warn">你的选择</span>' : ''}${!o.ans && o.tag ? ` <span class="tag">${esc(o.tag)}</span>` : ''}</div>
+        <div class="an-n">${o.note}</div></div>`).join('')}</div>
+      ${A.basis ? `<div class="an-sec"><h4>原文依据・补充</h4><p>${esc(A.basis)}</p></div>` : ''}
+      ${A.g ? `<div class="an-sec"><h4>④ 考点讲解</h4><div class="xg"><div><a href="#" class="jp" data-gl="${A.g.id}">${esc(A.g.pattern)}</a> — ${esc(A.g.meaning)}</div>
+        ${A.d.jx ? `<div><span class="muted">接续</span> <span class="jp">${esc(A.d.jx)}</span></div>` : ''}${A.d.note ? `<div><span class="muted">要点</span> ${esc(A.d.note)}</div>` : ''}
+        ${A.d.pit ? `<div><span class="muted">易错</span> ${esc(A.d.pit)}</div>` : ''}<div><span class="muted">例句</span> <span class="jp">${esc(A.g.example)}</span></div></div></div>` : ''}
+    </div>`;
+  }
+  /* 每道题最近一次选的答案（从历次记录里找） */
+  function lastPicks() { const m = {}; history.forEach(h => (h.items || []).forEach(x => { m[x.k] = x.p; })); return m; }
+
   /* ---- 历次试卷：原题回看 + 我的答案 + 点开解析 + 同考点新题 ---- */
   let paperIdx = null, paperFilter = 'wrong';
   function openHistory(i) { closeSheet(); paperIdx = i; paperFilter = 'wrong'; rSub = 'papers'; show('review'); }
@@ -1174,7 +1359,7 @@ ${lines}
       return `<div class="card q pq ${v.ok ? 'is-ok' : 'is-bad'}">
         <div class="row between"><span class="tag">${SECNAME[v.sec] || ''}</span>${v.ok ? '<span class="tag ok">✔ 答对</span>' : `<span class="pill st-${STATE[st][1]}">${STATE[st][0]}</span>`}</div>
         ${v.html}
-        <details class="xp"><summary>查看答案与解析</summary><div class="xbody">${explainKey(x.k, x.p)}</div></details>
+        <details class="xp"><summary>查看答案与完整分析</summary>${analysisHTML(analyze(x.k, x.p))}</details>
       </div>`; }).join('')}` : '<div class="card"><p class="muted">这是旧版本的记录，没有保存逐题明细。从 v3 开始，每次做题都会保存，可以回看原题。</p></div>'}`;
     $('#pBack').onclick = e => { e.preventDefault(); paperIdx = null; rPapers(); window.scrollTo(0, 0); };
     $$('#rbody [data-pf]').forEach(b => b.onclick = () => { paperFilter = b.dataset.pf; rPaper(i); });

@@ -14,21 +14,32 @@
 
   /* ---------- 题包导入（电脑端 AI 生成的 JSON） ---------- */
   E.PACK_KEYS = { kanji: 'Q_KANJI', context: 'Q_CONTEXT', para: 'Q_PARA', usage: 'Q_USAGE', grammar: 'Q_GRAMMAR', order: 'Q_ORDER', passage: 'Q_PASSAGE', reading: 'Q_READING', longread: 'Q_LONGREAD', listen: 'Q_LISTEN' };
+  /* 按题型校验必填字段：任何一题不合格都整包拒收，避免导入后某个页面报错 */
   E.validatePack = function (p) {
     if (!p || typeof p !== 'object') throw new Error('不是 JSON 对象');
+    const str = v => typeof v === 'string' && v.trim().length > 0;
+    const opts = (o, a, min, where) => {
+      if (!Array.isArray(o) || o.length < min || !o.every(str)) throw new Error(where + `：o 需要至少 ${min} 个非空选项`);
+      if (new Set(o).size !== o.length) throw new Error(where + '：选项有重复');
+      if (!(Number.isInteger(a) && a >= 0 && a < o.length)) throw new Error(where + '：a（正确答案下标）超出范围');
+    };
     let n = 0;
     for (const k of Object.keys(E.PACK_KEYS)) {
       if (!p[k]) continue;
       if (!Array.isArray(p[k])) throw new Error(k + ' 必须是数组');
       p[k].forEach((q, i) => {
-        const where = k + '[' + i + ']';
-        if (k === 'order') { if (!Array.isArray(q.p) || q.p.length !== 4 || !(q.star >= 0 && q.star < 4)) throw new Error(where + '：p 需 4 块、star 为 0–3'); }
+        const w = k + '[' + i + ']';
+        if (!q || typeof q !== 'object') throw new Error(w + '：不是对象');
+        if (k === 'kanji' || k === 'para') { if (!str(q.s) || !/【.+?】/.test(q.s)) throw new Error(w + '：s 必须用【】标出考查的词'); opts(q.o, q.a, 4, w); }
+        else if (k === 'context' || k === 'grammar') { if (!str(q.s) || !/（\s*）|\(\s*\)/.test(q.s)) throw new Error(w + '：s 必须包含空格（　）'); opts(q.o, q.a, 4, w); }
+        else if (k === 'usage') { if (!str(q.w)) throw new Error(w + '：需要 w（考查词）'); opts(q.o, q.a, 4, w); }
+        else if (k === 'order') { if (!str(q.b) || typeof q.f !== 'string' || !Array.isArray(q.p) || q.p.length !== 4 || !q.p.every(str) || !(Number.isInteger(q.star) && q.star >= 0 && q.star < 4)) throw new Error(w + '：需要 b、f，p 为 4 块，star 为 0–3'); }
+        else if (k === 'reading') { if (!str(q.text) || !str(q.q)) throw new Error(w + '：需要 text 和 q'); opts(q.o, q.a, 4, w); }
         else if (k === 'passage' || k === 'longread') {
-          if (!q.text || !Array.isArray(q.qs) || !q.qs.length) throw new Error(where + '：需要 text 和 qs');
-          q.qs.forEach((sq, j) => { if (!Array.isArray(sq.o) || !(sq.a >= 0 && sq.a < sq.o.length)) throw new Error(where + '.qs[' + j + ']：需要 o 和 a'); });
+          if (!str(q.text) || !Array.isArray(q.qs) || !q.qs.length) throw new Error(w + '：需要 text 和 qs');
+          q.qs.forEach((sq, j) => { if (k === 'longread' && !str(sq.q)) throw new Error(w + '.qs[' + j + ']：需要 q（问题）'); opts(sq.o, sq.a, 4, w + '.qs[' + j + ']'); });
         }
-        else if (k === 'listen') { if (!q.say || !Array.isArray(q.o) || !(q.a >= 0 && q.a < q.o.length)) throw new Error(where + '：需要 say/o/a'); }
-        else if (!Array.isArray(q.o) || q.o.length < 3 || !(q.a >= 0 && q.a < q.o.length)) throw new Error(where + '：需要 o（选项数组）和 a（正确索引）');
+        else if (k === 'listen') { if (!str(q.say)) throw new Error(w + '：需要 say'); opts(q.o, q.a, 3, w); }
         n++;
       });
     }
@@ -56,17 +67,24 @@
     return window[src].find(q => E.qkey(sec, q) === key) || null;
   };
 
-  /* ---------- 文法出题概率 ----------
-   * ① 热度先验：π_i = S·c·mult_i·h_i^k / Σ(mult·h^k)
-   *    （S=文法题位约19，c=考点池覆盖率，h=人工热度1–5，mult=类别考点倍数）
-   * ② 历年数据收缩估计：λ_i = (T_i + β·D_i + k0·π_i) / (N + k0)
-   *    T=作正确答案次数，D=作干扰项次数，N=31 场，k0=先验相当于几场考试
-   * ③ 近期修正：上一场(2026-07)刚考过 ×r1，上上场(2025-12) ×r2
-   * ④ P_i = 1 − e^(−λ_i)
-   * 类别考点（敬语/授受/文章语法）没有逐场数据，只用 ①。
+  /* ---------- 文法押题模型 v2：正确项次数 + 贝叶斯平滑 ----------
+   * 分数_i = (T_i + κ · base_c) / (N + κ)
+   *   T_i    = 考点 i 在资料完整的场次里“作正确项”的次数（按场计）
+   *   N      = 资料完整的场数（Bunpro 汇总 2010-07 ～ 2025-12，共 31 场）
+   *   base_c = 同类考点（同一 cat）的平均正确项出现率，用来平滑：只出现过一两次的不会被排得过高，没出现过的也不是 0
+   *   κ      = 平滑强度，默认 8（相当于 8 场考试的先验）
+   * 设计原则：
+   *   - 干扰项次数 D 不计入分数，单独显示为“辨析价值”（とはいえ 正2/干7 适合做辨析题，不该和 をもって 正4/干2 同分）。
+   *   - 敬语、句末语气、授受、文章语法是宽类别，不和具体句型争清单名额，单独列为 K 层。
+   *   - 2024-12 / 2025-07 / 2025-12 已包含在 Bunpro 汇总里，不重复计算；2026-07 回忆只能确认“出现”，不能确认“缺席”，只作展示，不进分数。
+   *   - 人工热度、AI 修正、近期回避默认都不进排序（可在“模型说明”里打开做实验）。
+   *   - 近期加权（每 8 场减半）和按时间顺序的回测需要逐场数据，现有汇总表做不到，暂不提供。
+   * 同分时：先比 T，再比 D（辨析价值），最后比人工热度。
    */
-  E.DEFAULTS = { slots: 19, coverage: 0.65, k: 2, beta: 0.4, k0: 8, r1: 0.9, r2: 0.95, r3: 1, r4: 1, ai: 1, vSlots: 25, vCoverage: 0.06 };
-  E.params = Object.assign({}, E.DEFAULTS, E.load('params', {}));
+  E.MODEL_VERSION = 2;
+  E.DEFAULTS = { model: 'smooth', kappa: 8, ai: 0, r1: 1, r2: 1, r3: 1, r4: 1, k: 2, vSlots: 25, vCoverage: 0.06, v: 2 };
+  E.params = (() => { const s = E.load('params', {}); return Object.assign({}, E.DEFAULTS, s && s.v === 2 ? s : {}); })(); // 旧版参数不再沿用
+  E.DATA_CUTOFF = '历年统计：2010-07～2025-12（31 场，Bunpro 汇总）；近期回忆：2026-07（仅展示）';
 
   E.grammarPool = function () {
     const over = E.load('heatOverride', {});
@@ -78,31 +96,39 @@
 
   E.predictGrammar = function () {
     const P = E.params, pool = E.grammarPool(), N = window.HIST_SESSIONS || 31;
-    const hist = window.HIST || {}, cats = window.HIST_CATEGORY || [];
-    const sumW = pool.reduce((s, g) => s + g.mult * Math.pow(g.heat, P.k), 0);
+    const hist = window.HIST || {}, cats = new Set(window.HIST_CATEGORY || []);
+    pool.forEach(g => { const h = hist[g.id]; g.T = h ? h[0] : 0; g.D = h ? h[1] : 0; g.recent = h ? h[2] || '' : ''; g.isCat = cats.has(g.id); g.hasData = !!h; });
+    // 同类基准出现率（只用具体句型计算；同类少于 3 个时用全体平均）
+    const spec = pool.filter(g => !g.isCat), all = spec.reduce((s, g) => s + g.T, 0) / (spec.length * N);
+    const byCat = {}; spec.forEach(g => { (byCat[g.cat] = byCat[g.cat] || []).push(g.T / N); });
+    const base = c => (byCat[c] && byCat[c].length >= 3) ? byCat[c].reduce((a, b) => a + b, 0) / byCat[c].length : all;
     pool.forEach(g => {
-      g.prior = P.slots * P.coverage * g.mult * Math.pow(g.heat, P.k) / sumW;
-      const h = hist[g.id];
-      g.T = h ? h[0] : 0; g.D = h ? h[1] : 0; g.recent = h ? h[2] || '' : '';
-      g.isCat = cats.includes(g.id);
-      if (g.isCat) g.lambda = g.prior;
-      else g.lambda = (g.T + P.beta * g.D + P.k0 * g.prior) / (N + P.k0);
+      g.base = base(g.cat);
+      g.freq = g.T / N;                                        // 纯频次（对照用）
+      g.smooth = (g.T + P.kappa * g.base) / (N + P.kappa);       // 平滑分数
+      let s = P.model === 'freq' ? g.freq : g.smooth;
       g.recentFactor = ({ '2607': P.r1, '2512': P.r2, '2507': P.r3, '2412': P.r4 })[g.recent] || 1;
-      g.lambda *= g.recentFactor;
-      g.pData = 1 - Math.exp(-g.lambda);           // 纯数据模型的概率
-      const j = (window.AI_JUDGE || {})[g.id];     // ⑤ AI 判断修正
+      s *= g.recentFactor;                                       // 默认全为 1（关闭）
+      const j = (window.AI_JUDGE || {})[g.id];
       g.aiF = j ? j[0] : 1; g.aiWhy = j ? j[1] : '';
-      if (P.ai) g.lambda *= g.aiF;
-      g.p = 1 - Math.exp(-g.lambda);
+      if (P.ai) s *= g.aiF;                                      // 默认关闭
+      g.pData = g.smooth;
+      g.p = s;
+      g.disc = g.D >= 3 && g.D > g.T;                            // 辨析价值高：常作干扰项
+      if (g.isCat) { g.p = 0.7; g.catNote = '几乎每场都有（经验判断，未经统计校准，仅用于显示）'; }
     });
-    pool.sort((a, b) => b.p - a.p);
-    pool.forEach((g, i) => g.tier = i < E.TIERS[0].n ? 'S' : i < E.TIERS[0].n + E.TIERS[1].n ? 'A' : i < E.TIERS[0].n + E.TIERS[1].n + E.TIERS[2].n ? 'B' : 'C');
-    return pool;
+    const cat = pool.filter(g => g.isCat), rest = pool.filter(g => !g.isCat);
+    rest.sort((a, b) => b.p - a.p || b.T - a.T || b.D - a.D || b.heat - a.heat);
+    const n0 = E.TIERS[1].n, n1 = n0 + E.TIERS[2].n, n2 = n1 + E.TIERS[3].n;
+    rest.forEach((g, i) => { g.rank = i + 1; g.tier = i < n0 ? 'S' : i < n1 ? 'A' : i < n2 ? 'B' : 'C'; });
+    cat.forEach(g => { g.rank = 0; g.tier = 'K'; });
+    return cat.concat(rest);
   };
-  /* 押题分层（按综合概率排名） */
+  /* 押题分层：K = 宽类别（单独复习，不占清单名额）；S/A = 必考 32 项具体句型 */
   E.TIERS = [
-    { k: 'S', n: 12, name: '必考核心', desc: '最优先，必须全部掌握' },
-    { k: 'A', n: 20, name: '高概率', desc: '第二优先，考前要过两遍' },
+    { k: 'K', n: 0, name: '宽类别（每场都考）', desc: '敬语、句末语气、授受、文章语法：不是单个句型，每场几乎都有，单独复习' },
+    { k: 'S', n: 12, name: '必考核心', desc: '历史正确项次数最高的一组，最优先' },
+    { k: 'A', n: 20, name: '高概率', desc: '第二优先，考前过两遍' },
     { k: 'B', n: 30, name: '备选', desc: '有时间再看，至少认得意思' },
     { k: 'C', n: 999, name: '低概率', desc: '考前不必专门花时间' },
   ];
@@ -211,10 +237,12 @@
 
   E.predictVocab = function () {
     const P = E.params, items = [];
-    const push = (arr, type, word, ans) => arr.forEach(q => items.push({ type, word: word(q), ans: ans(q), h: q.h || 3 }));
-    push(window.Q_KANJI, '漢字読み', q => q.s.match(/【(.+?)】/)[1], q => q.o[q.a]);
+    // 任何一道题字段不全都跳过，不让整个页面报错
+    const push = (arr, type, word, ans) => arr.forEach(q => { try { const w = word(q); if (w) items.push({ type, word: w, ans: ans(q) || '', h: q.h || 3 }); } catch (e) {} });
+    const mark = q => ((q.s || '').match(/【(.+?)】/) || [])[1];
+    push(window.Q_KANJI, '漢字読み', mark, q => q.o[q.a]);
     push(window.Q_CONTEXT, '文脈規定', q => q.o[q.a], () => '');
-    push(window.Q_PARA, '言い換え', q => q.s.match(/【(.+?)】/)[1], q => '≈ ' + q.o[q.a]);
+    push(window.Q_PARA, '言い換え', mark, q => '≈ ' + q.o[q.a]);
     push(window.Q_USAGE, '用法', q => q.w, () => '');
     const sumW = items.reduce((s, v) => s + Math.pow(v.h, P.k), 0);
     items.forEach(v => v.p = 1 - Math.exp(-P.vSlots * P.vCoverage * Math.pow(v.h, P.k) / sumW));
@@ -232,8 +260,14 @@
     }
     return out;
   }
+  /* Fisher–Yates 洗牌（无偏）。旧版用 sort(() => Math.random() - 0.5)，正确项会偏向留在原位 */
+  E.shuffle = function (arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
   E.shuffleOpts = function (opts, ans) {
-    const idx = opts.map((_, i) => i).sort(() => Math.random() - 0.5);
+    const idx = E.shuffle(opts.map((_, i) => i));
     return { o: idx.map(i => opts[i]), a: idx.indexOf(ans) };
   };
 
@@ -252,19 +286,32 @@
 
   /* mode: predict 压题卷 / random 随机卷 / wrong 错题卷 */
   E.buildExam = function (mode, only) {
+    const wrong = E.load('wrong', {});
+    // 错题卷：直接按错题记录组卷（文章题的子题 key 带 #序号，会带回整篇文章），一道都不漏
+    if (mode === 'wrong') {
+      const keys = Object.keys(wrong).filter(k => !k.startsWith('listen:'));
+      const ex = E.buildRetest(keys);
+      return only ? ex.filter(s => only.includes(s.key)) : ex;
+    }
     const pmap = {}; E.predictGrammar().forEach(g => pmap[g.id] = g.p);
-    const wrong = E.load('wrong', {}), k = E.params.k;
+    const k = E.params.k;
     const secs = only ? E.SECTIONS.filter(s => only.includes(s.key)) : E.SECTIONS;
-    return secs.map(sec => {
-      const arr = window[sec.src].filter(q => !q.paper || (mode === 'wrong' && wrong[E.qkey(sec.key, q)])); // 押题卷的题不进随机卷，只有做错后进错题卷
+    const built = secs.map(sec => {
+      const arr = window[sec.src].filter(q => !q.paper); // 押题卷的题不进随机卷（做错后由错题卷带回）
       const wfn = q => {
         if (mode === 'random') return 1;
-        if (mode === 'wrong') return wrong[E.qkey(sec.key, q)] ? 100 : 0.01;
         if (q.g && pmap[q.g] != null) return pmap[q.g];
         return Math.pow(q.h || 3, k) / 100;
       };
-      const n = only && only.length === 1 ? Math.min(arr.length, sec.n * 3) : sec.n;
-      const picked = weightedSample(arr, n, wfn);
+      let picked;
+      const quota = (sec.key === 'reading' || sec.key === 'longread') && !(only && only.length === 1) ? E.READ_QUOTA[sec.key] : null;
+      if (quota) { // 整套模拟：读解按真题结构分配篇数（题库不够时有多少用多少）
+        picked = [];
+        Object.entries(quota).forEach(([kind, cnt]) => picked.push(...weightedSample(arr.filter(q => q.kind === kind), cnt, wfn)));
+      } else {
+        const n = only && only.length === 1 ? Math.min(arr.length, sec.n * 3) : sec.n;
+        picked = weightedSample(arr, n, wfn);
+      }
       const qs = [];
       picked.forEach(q => {
         const key = E.qkey(sec.key, q);
@@ -278,6 +325,31 @@
       });
       return Object.assign({}, sec, { qs });
     }).filter(s => s.qs.length);
+    return only ? built : E.splitReading(built);
+  };
+  /* 整套模拟的读解篇数：按真题结构（短文4・中文3・長文1・統合1・主張1・情報検索2） */
+  E.READ_QUOTA = { reading: { '短文': 4, '情報検索': 2 }, longread: { '中文': 3, '長文': 1, '統合理解': 1, '主張理解': 1 } };
+  /* 把读解拆成問題8–13，顺序与真题一致；并标出 lk（言語知識）/ rd（読解）用于分科估分 */
+  E.splitReading = function (secs) {
+    const out = [], RD = window.ENGINE.SECTIONS.find(s => s.key === 'reading').inst;
+    const kindOf = q => q.raw.kind || (q.raw.parent && q.raw.parent.kind) || '';
+    let reading = [], longread = [];
+    secs.forEach(s => { if (s.key === 'reading') reading = s.qs; else if (s.key === 'longread') longread = s.qs; else out.push(Object.assign(s, { part: 'lk' })); });
+    const add = (title, qs, key) => { if (qs.length) out.push({ key, title, inst: RD, qs, part: 'rd' }); };
+    add('問題8 内容理解（短文）', reading.filter(q => kindOf(q) !== '情報検索'), 'reading');
+    add('問題9 内容理解（中文）', longread.filter(q => kindOf(q) === '中文'), 'longread');
+    add('問題10 内容理解（長文）', longread.filter(q => kindOf(q) === '長文'), 'longread');
+    add('問題11 統合理解', longread.filter(q => kindOf(q) === '統合理解'), 'longread');
+    add('問題12 主張理解（長文）', longread.filter(q => kindOf(q) === '主張理解'), 'longread');
+    add('問題13 情報検索', reading.filter(q => kindOf(q) === '情報検索'), 'reading');
+    return out;
+  };
+  /* 读解题库现状（非押题卷），用于提示“整套模拟的读解是否够量” */
+  E.readingStock = function () {
+    const c = {};
+    window.Q_READING.filter(q => !q.paper).forEach(q => c[q.kind] = (c[q.kind] || 0) + 1);
+    window.Q_LONGREAD.filter(q => !q.paper).forEach(q => c[q.kind] = (c[q.kind] || 0) + 1);
+    return c;
   };
 
   /* ---------- 倒计时间隔复习（Leitner，自动压缩到考前一天） ---------- */
@@ -339,12 +411,17 @@
 /* 回测：近几场的实际答案里，有多少落在当前的必考清单（S+A）里 */
 (function () {
   const E = window.ENGINE;
+  /* 注意：这是“旧题覆盖”的描述，不是对下一场的预测——
+   *   ① 只有 2025-07 是完整的问题5，其余是部分回忆；
+   *   ② 部分近期题目本身参与了考点和权重的调整（样本内）；
+   *   ③ “敬语、句末语气”这类大类覆盖面宽，和单个句型分开统计（spec = 具体句型，cat = 类别）。 */
   E.backtest = function () {
-    const core = new Set(E.coreList().map(g => g.id));
+    const core = new Set(E.coreList().map(g => g.id)), cats = new Set(window.HIST_CATEGORY || []);
     return (window.RECENT_ANSWERS || []).map(s => {
-      const hit = s.items.filter(it => core.has(it[2]));
+      const spec = s.items.filter(it => core.has(it[2]) && !cats.has(it[2]));
+      const cat = s.items.filter(it => cats.has(it[2])); // 宽类别单独复习，视为覆盖（但和具体句型分开计）
       const by = {}; s.items.forEach(it => by[it[1]] = (by[it[1]] || 0) + 1);
-      return { s: s.s, complete: s.complete, n: s.items.length, hit: hit.length, hits: hit.map(it => it[0]), by };
+      return { s: s.s, complete: s.complete, n: s.items.length, spec: spec.length, cat: cat.length, hit: spec.length + cat.length, specHits: spec.map(it => it[0]), catHits: cat.map(it => it[0]), by };
     });
   };
 })();

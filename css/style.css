@@ -276,3 +276,24 @@ tr.cheat-bad td { background: var(--accent-soft); }
 .compo-ex { grid-column: 1 / -1; margin-top: -4px; }
 .paper-card { border: 2px solid var(--accent); }
 #timer.late { color: var(--accent); font-weight: 700; }
+.prio-row { display: flex; gap: 10px; align-items: center; padding: 5px 0; font-size: 14px; }
+.prio { flex: none; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 10px; }
+.prio.p1 { background: var(--accent); color: #fff; } .prio.p2 { background: var(--accent-soft); color: var(--accent); } .prio.p3 { background: var(--soft); color: var(--muted); }
+/* 错题分析 */
+.tq-err { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; line-height: 1.7; }
+.tq-act { justify-content: space-between; margin-top: 10px; }
+.filt { margin-top: 10px; } .filt span.on { background: var(--ink); color: var(--card); }
+.an { display: grid; gap: 12px; margin-top: 8px; font-size: 14px; line-height: 1.75; }
+.an-err { padding: 8px 10px; border-left: 3px solid var(--st-critical); background: var(--soft); border-radius: 0 8px 8px 0; }
+.an-sec h4 { margin: 0 0 4px; font-size: 14px; color: var(--accent); }
+.an-sec p, .an-sec ol { margin: 0; }
+.an-opt { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-top: 6px; }
+.an-opt.ok { border-color: var(--ok); background: var(--ok-soft); }
+.an-opt.mine.ng { border-color: var(--accent); background: var(--accent-soft); }
+.an-o b { margin-right: 4px; } .an-opt.ok .an-o b { color: var(--ok); } .an-opt.ng .an-o b { color: var(--accent); }
+.an-n { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+.diag { border-left: 4px solid var(--st-warning); }
+.diag ul { margin: 6px 0; }
+.mono { font-family: ui-monospace, Consolas, monospace; background: var(--soft); padding: 8px 10px; border-radius: 8px; font-size: 13.5px; }
+.fz { display: grid; gap: 2px; margin: 8px 0; }
+.fz-row { display: grid; grid-template-columns: 22px 24px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
