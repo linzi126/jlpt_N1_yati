@@ -35,19 +35,21 @@
     if (!n) throw new Error('题包里没有题目');
     return n;
   };
-  E.applyPacks = function () {
-    E.load('packs', []).forEach(p => {
-      for (const [k, g] of Object.entries(E.PACK_KEYS)) (p[k] || []).forEach(q => window[g].push(Object.assign({ pack: p.name || 'AI题包' }, q)));
-    });
-  };
-  E.applyPacks();
-
   /* 稳定的题目 key（题包增删后错题记录不会错位） */
   E.qkey = function (sec, q) {
     const s = sec + '|' + (q.s || q.w || q.b || q.say || q.text || '') + '|' + (q.o || q.p || []).join('/');
     let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
     return sec + ':' + (h >>> 0).toString(36);
   };
+  E.applyPacks = function () {
+    E.load('packs', []).forEach(p => {
+      for (const [k, g] of Object.entries(E.PACK_KEYS)) {
+        const have = new Set(window[g].map(q => E.qkey(k, q)));
+        (p[k] || []).forEach(q => { const key = E.qkey(k, q); if (have.has(key)) return; have.add(key); window[g].push(Object.assign({ pack: p.name || 'AI题包' }, q)); });
+      }
+    });
+  };
+  E.applyPacks();
   E.findByKey = function (key) {
     const sec = key.split(':')[0], src = E.SECMAP[sec];
     if (!src) return null;
@@ -63,7 +65,7 @@
    * ④ P_i = 1 − e^(−λ_i)
    * 类别考点（敬语/授受/文章语法）没有逐场数据，只用 ①。
    */
-  E.DEFAULTS = { slots: 19, coverage: 0.65, k: 2, beta: 0.4, k0: 8, r1: 0.8, r2: 0.9, vSlots: 25, vCoverage: 0.06 };
+  E.DEFAULTS = { slots: 19, coverage: 0.65, k: 2, beta: 0.4, k0: 8, r1: 0.8, r2: 0.9, ai: 1, vSlots: 25, vCoverage: 0.06 };
   E.params = Object.assign({}, E.DEFAULTS, E.load('params', {}));
 
   E.grammarPool = function () {
@@ -87,9 +89,62 @@
       else g.lambda = (g.T + P.beta * g.D + P.k0 * g.prior) / (N + P.k0);
       g.recentFactor = g.recent === '2607' ? P.r1 : g.recent === '2512' ? P.r2 : 1;
       g.lambda *= g.recentFactor;
+      g.pData = 1 - Math.exp(-g.lambda);           // 纯数据模型的概率
+      const j = (window.AI_JUDGE || {})[g.id];     // ⑤ AI 判断修正
+      g.aiF = j ? j[0] : 1; g.aiWhy = j ? j[1] : '';
+      if (P.ai) g.lambda *= g.aiF;
       g.p = 1 - Math.exp(-g.lambda);
     });
-    return pool.sort((a, b) => b.p - a.p);
+    pool.sort((a, b) => b.p - a.p);
+    pool.forEach((g, i) => g.tier = i < E.TIERS[0].n ? 'S' : i < E.TIERS[0].n + E.TIERS[1].n ? 'A' : i < E.TIERS[0].n + E.TIERS[1].n + E.TIERS[2].n ? 'B' : 'C');
+    return pool;
+  };
+  /* 押题分层（按综合概率排名） */
+  E.TIERS = [
+    { k: 'S', n: 12, name: '必考核心', desc: '最优先，必须全部掌握' },
+    { k: 'A', n: 20, name: '高概率', desc: '第二优先，考前要过两遍' },
+    { k: 'B', n: 30, name: '备选', desc: '有时间再看，至少认得意思' },
+    { k: 'C', n: 999, name: '低概率', desc: '考前不必专门花时间' },
+  ];
+
+  /* ---------- 答题统计与掌握判定 ----------
+   * qstats[key] = { n 作答次数, ok 答对次数, streak 连续答对, last 最近一次日期, g 考点 }
+   * 错题追踪：错过的题 → 待重测（streak 0）→ 巩固中（连续对 1 次）→ 已掌握（连续对 2 次，移出错题本）
+   */
+  E.MASTER_STREAK = 2;
+  E.record = function (qstats, wrong, fixed, key, ok, g) {
+    const s = qstats[key] || { n: 0, ok: 0, streak: 0 };
+    s.n++; if (ok) { s.ok++; s.streak++; } else s.streak = 0;
+    s.last = E.today(); if (g) s.g = g;
+    qstats[key] = s;
+    if (!ok) { wrong[key] = (wrong[key] || 0) + 1; delete fixed[key]; }
+    else if (wrong[key] && s.streak >= E.MASTER_STREAK) { delete wrong[key]; fixed[key] = E.today(); }
+    return s;
+  };
+  E.trackState = (qstats, key) => { const s = qstats[key]; return !s || s.streak === 0 ? 'retest' : s.streak < E.MASTER_STREAK ? 'firm' : 'done'; };
+
+  /* 指定题目重测：把 key 列表组成一套卷（长文/問題7 会带上整篇） */
+  E.buildRetest = function (keys) {
+    const want = new Set(keys.map(k => k.split('#')[0]));
+    return E.SECTIONS.map(sec => {
+      const qs = [];
+      window[sec.src].forEach(q => {
+        const key = E.qkey(sec.key, q); if (!want.has(key)) return;
+        if (sec.key === 'passage' || sec.key === 'longread') q.qs.forEach((sq, j) => { const sh = E.shuffleOpts(sq.o, sq.a); qs.push({ sec: sec.key, key: key + '#' + j, raw: Object.assign({ parent: q, n: j + 1 }, sq), o: sh.o, a: sh.a, first: j === 0 }); });
+        else if (sec.key === 'order') { const sh = E.shuffleOpts(q.p, q.star); qs.push({ sec: sec.key, key, raw: q, o: sh.o, a: sh.a }); }
+        else { const sh = E.shuffleOpts(q.o, q.a); qs.push({ sec: sec.key, key, raw: q, o: sh.o, a: sh.a }); }
+      });
+      return Object.assign({}, sec, { qs });
+    }).filter(s => s.qs.length);
+  };
+  /* 某考点相关的题（例题） */
+  E.questionsFor = function (gid) {
+    const out = [];
+    E.SECTIONS.forEach(sec => window[sec.src].forEach(q => {
+      if (sec.key === 'passage') q.qs.forEach((sq, j) => { if (sq.g === gid) out.push({ sec: sec.key, key: E.qkey(sec.key, q) + '#' + j, q, sq }); });
+      else if (q.g === gid) out.push({ sec: sec.key, key: E.qkey(sec.key, q), q });
+    }));
+    return out;
   };
 
   E.predictVocab = function () {
