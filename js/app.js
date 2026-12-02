@@ -1239,10 +1239,35 @@ ${aiPrompt().split('JSON 格式：')[1]}`;
       if (correct) A.steps = [correct.note];
     }
     A.incomplete = !details || A.opts.some(option => !option.usage);
+    A.key = key;
+    A.pick = pick || '';
     const p = A.opts.find(x => x.pick && !x.ans);
     A.err = !pick ? { tag: '未作答', text: '这道题没有作答。考场上任何一题都要猜一个，答错不扣分。' } : p ? { tag: p.tag || '错误', text: p.note } : null;
     return A;
   }
+  document.addEventListener('click', event => {
+    const button = event.target.closest('button[data-copy-analysis]');
+    if (!button) return;
+    const [base, sub] = button.dataset.copyAnalysis.split('#');
+    const sec = base.split(':')[0], q = E.findByKey(base);
+    const sq = sub == null ? q : q?.qs?.[Number(sub)];
+    if (!sq) return;
+    const stem = sec === 'order'
+      ? q.b + q.p.map((_, i) => i === q.star ? ' ★ ' : ' ＿＿ ').join('') + q.f
+      : sec === 'usage' ? '选择「' + sq.w + '」的正确用法'
+      : sq.s || sq.q || sq.say || `文章空格（${Number(sub) + 1}）`;
+    const options = sec === 'order' ? q.p : sq.o;
+    const answer = options[sec === 'order' ? q.star : sq.a];
+    const prompt = [
+      '请用中文讲解这道 JLPT N1 题。请逐个引用日语选项，分别说明中文意思、固定搭配或语法接续（附日语例句），以及本题为什么选或排除。请引用决定答案的题干或原文，指出我的选择错在哪里。遇到整句选项，请翻译整句并说明关键表达；如题目存在多解，请指出依据。',
+      q.text ? '原文：' + q.text : '',
+      '题目：' + stem,
+      ...options.map((option, index) => `${index + 1}. ${option}`),
+      '题库答案：' + answer,
+      '我的选择：' + (button.dataset.analysisPick || '未作答'),
+    ].filter(Boolean).join('\n');
+    copyText(prompt, 'AI 提示词已复制');
+  });
   function analysisHTML(A) {
     if (!A) return '<p class="muted">找不到这道题的数据。</p>';
     return `<div class="an">
@@ -1255,6 +1280,7 @@ ${aiPrompt().split('JSON 格式：')[1]}`;
         ${o.usage ? `<div><b>常见搭配或接续</b> <span class="jp">${esc(o.usage)}</span></div>` : ''}
         <div>${o.meaning ? `<b>${o.ans ? '为什么选' : '为什么排除'}</b> ` : ''}${esc(o.note)}</div></div></div>`).join('')}</div>
       ${A.incomplete ? '<p class="muted sm">本题部分选项暂缺详细释义、搭配或接续。</p>' : ''}
+      <div class="an-sec"><button type="button" class="btn ghost sm" data-copy-analysis="${esc(A.key)}" data-analysis-pick="${esc(A.pick)}">复制 AI 提示词</button></div>
       ${A.basis ? `<div class="an-sec"><h4>原文依据・补充</h4><p>${esc(A.basis)}</p></div>` : ''}
       ${A.g ? `<div class="an-sec"><h4>④ 考点讲解</h4><div class="xg"><div><a href="#" class="jp" data-gl="${A.g.id}">${esc(A.g.pattern)}</a> — ${esc(A.g.meaning)}</div>
         ${A.d.jx ? `<div><span class="muted">接续</span> <span class="jp">${esc(A.d.jx)}</span></div>` : ''}${A.d.note ? `<div><span class="muted">要点</span> ${esc(A.d.note)}</div>` : ''}
