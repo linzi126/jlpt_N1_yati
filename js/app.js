@@ -994,7 +994,7 @@ JSON 格式：
       return `<div class="card q pq tq is-bad">
         <div class="row between"><span><span class="tag">${SECNAME[A.sec] || ''}</span>${A.err ? ` <span class="tag warn">${esc(A.err.tag)}</span>` : ''}</span><span><span class="pill st-${STATE[trackF][1]}">${STATE[trackF][0]}</span></span></div>
         ${v.html}
-        ${A.err ? `<div class="tq-err"><b>错因：</b>${pick ? `你选了「<span class="jp">${esc(pick)}</span>」—— ` : ''}${A.err.text}</div>` : ''}
+        ${A.err ? `<div class="tq-err"><b>错因：</b>${pick ? `你选了「<span class="jp">${esc(pick)}</span>」—— ` : ''}${esc(A.err.text)}</div>` : ''}
         <details class="xp"><summary>完整分析：出题意图 · 解题步骤 · 逐项分析</summary>${analysisHTML(A)}</details>
         <div class="row tq-act"><span class="muted sm">${s ? `作答 ${s.n} 次 · 对 ${s.ok} · 连对 ${s.streak}` : `错 ${wrong[k] || 0} 次`}${trackF === 'done' ? ` · ${fixed[k]} 掌握` : ''}</span>
           <span><button class="btn ghost sm" data-redo="${k}">重做这题</button>${A.sec !== 'listen' ? ` <button class="btn ghost sm" data-sim="${k}">同考点新题</button>` : ''}</span></div>
@@ -1226,19 +1226,57 @@ ${aiPrompt().split('JSON 格式：')[1]}`;
       A.steps = ['先判断说话人想干什么：请求？道歉？抱怨？夸奖？', '注意惯用表达的真实意思（例如「大目に見る」「荷が重い」）', '选能接上这个意图的回答'];
       orig.forEach(o => o === ans ? opt(o, sq.tip || '回应了说话人的意图。') : opt(o, '和说话人的意图对不上（常见的是重复了原句里的词，但意思不对）。', '没听出意图'));
     }
+    const details = Array.isArray(sq.analysis) && sq.analysis.length === orig.length &&
+      sq.analysis.every(item => item && typeof item.meaning === 'string' && item.meaning.trim() &&
+        typeof item.reason === 'string' && item.reason.trim());
+    if (details) {
+      A.opts.forEach((option, index) => {
+        option.meaning = sq.analysis[index].meaning;
+        option.note = sq.analysis[index].reason;
+      });
+      A.steps = [A.opts.find(option => option.ans).note];
+    } else {
+      A.promptKey = key;
+      A.promptPick = pick || '';
+    }
     const p = A.opts.find(x => x.pick && !x.ans);
     A.err = !pick ? { tag: '未作答', text: '这道题没有作答。考场上任何一题都要猜一个，答错不扣分。' } : p ? { tag: p.tag || '错误', text: p.note } : null;
     return A;
   }
+  document.addEventListener('click', event => {
+    const button = event.target.closest('button[data-analysis-key]');
+    if (!button) return;
+    const key = button.dataset.analysisKey;
+    const [base, sub] = key.split('#');
+    const sec = base.split(':')[0], q = E.findByKey(base);
+    const sq = sub == null ? q : q?.qs?.[Number(sub)];
+    if (!sq) return;
+    const stem = sec === 'order'
+      ? q.b + q.p.map((_, i) => i === q.star ? ' ★ ' : ' ＿＿ ').join('') + q.f
+      : sq.s || sq.q || sq.say || sq.w || `文章空格（${Number(sub) + 1}）`;
+    const opts = sec === 'order' ? q.p : sq.o;
+    const answer = sec === 'order' ? q.p[q.star] : sq.o[sq.a];
+    const prompt = [
+      '请用中文逐项讲解这道 JLPT N1 错题。逐个引用日文选项，给出准确中文意思，说明在这道题中为什么成立或应排除。请引用决定答案的题干或原文，并说明关键接续、搭配或语气。若题目可能多解，请指出并说明。',
+      q.text ? '原文：' + q.text : '',
+      '题目：' + stem,
+      '选项：' + opts.join(' ／ '),
+      '题库答案：' + answer,
+      '我的选择：' + (button.dataset.analysisPick || '未作答'),
+    ].filter(Boolean).join('\n');
+    copyText(prompt, '逐项讲解提示词已复制');
+  });
   function analysisHTML(A) {
     if (!A) return '<p class="muted">找不到这道题的数据。</p>';
     return `<div class="an">
       ${A.err ? `<div class="an-err"><span class="pill st-critical">${esc(A.err.tag)}</span> ${A.err.text}</div>` : ''}
-      <div class="an-sec"><h4>① 出题意图</h4><p>${A.intent}</p></div>
-      <div class="an-sec"><h4>② 怎样得出正确答案</h4><ol>${A.steps.map(s => `<li>${s}</li>`).join('')}</ol></div>
+      <div class="an-sec"><h4>① 出题意图</h4><p>${esc(A.intent)}</p></div>
+      <div class="an-sec"><h4>② 怎样得出正确答案</h4><ol>${A.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>
       <div class="an-sec"><h4>③ 逐项分析</h4>${A.opts.map(o => `<div class="an-opt ${o.ans ? 'ok' : 'ng'} ${o.pick ? 'mine' : ''}">
         <div class="an-o"><b>${o.ans ? '✔' : '✘'}</b> <span class="jp">${esc(o.t)}</span>${o.pick ? ' <span class="tag warn">你的选择</span>' : ''}${!o.ans && o.tag ? ` <span class="tag">${esc(o.tag)}</span>` : ''}</div>
-        <div class="an-n">${o.note}</div></div>`).join('')}</div>
+        <div class="an-n">${o.meaning ? `<div><b>意思</b> ${esc(o.meaning)}</div>` : ''}
+        <div>${o.meaning ? `<b>${o.ans ? '为什么选' : '为什么排除'}</b> ` : ''}${esc(o.note)}</div></div></div>`).join('')}</div>
+      ${A.promptKey ? `<div class="an-sec"><p class="muted sm">本题的解析来自通用规则，部分选项缺少专门讲解。</p><button type="button" class="btn ghost sm" data-analysis-key="${esc(A.promptKey)}" data-analysis-pick="${esc(A.promptPick)}">复制题目，请 AI 逐项讲解</button></div>` : ''}
       ${A.basis ? `<div class="an-sec"><h4>原文依据・补充</h4><p>${esc(A.basis)}</p></div>` : ''}
       ${A.g ? `<div class="an-sec"><h4>④ 考点讲解</h4><div class="xg"><div><a href="#" class="jp" data-gl="${A.g.id}">${esc(A.g.pattern)}</a> — ${esc(A.g.meaning)}</div>
         ${A.d.jx ? `<div><span class="muted">接续</span> <span class="jp">${esc(A.d.jx)}</span></div>` : ''}${A.d.note ? `<div><span class="muted">要点</span> ${esc(A.d.note)}</div>` : ''}
