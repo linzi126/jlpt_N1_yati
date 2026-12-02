@@ -1390,11 +1390,11 @@ ${lines}
 
   /* ================= 对策（技巧 + 策略 + 资料，合并为一个板块） ================= */
   let gSub = 'all';
-  const GUIDE_SUBS = [['all', '总策略'], ['vg', '文字・文法'], ['read', '读解'], ['listen', '听解'], ['exp', '高分经验'], ['pass', '合格计算'], ['lib', '资料库']];
+  const GUIDE_SUBS = [['all', '总策略'], ['vg', '文字・文法'], ['read', '读解'], ['listen', '听解'], ['exp', '高分经验'], ['guess', '不会时怎么猜'], ['pass', '合格计算'], ['lib', '资料库']];
   function renderGuide() {
     $('#tab-guide').innerHTML = subtabs(gSub, GUIDE_SUBS) + '<div id="gbody"></div>';
     bindSub('#tab-guide', s => { gSub = s; renderGuide(); });
-    ({ all: gAll, vg: gVG, read: gRead, listen: gListen, exp: gExp, pass: sPass, lib: gLib })[gSub]();
+    ({ all: gAll, vg: gVG, read: gRead, listen: gListen, exp: gExp, guess: gGuess, pass: sPass, lib: gLib })[gSub]();
     bindGo('#gbody'); $$('#gbody [data-act]').forEach(a => a.onclick = e => { e.preventDefault(); runAct(a.dataset.act); });
   }
   const tipList = rows => rows.map((r, i) => `<div class="tip"><div class="tip-h"><span class="tip-n">${i + 1}</span>${esc(r[0])}</div><div class="tip-b">${esc(r[1])}</div></div>`).join('');
@@ -1534,6 +1534,39 @@ ${lines}
       <div class="hist-x">${r.hist.map((_, i) => `<span>${i % 3 === 0 ? i * 10 : ''}</span>`).join('')}</div>
       <p class="muted sm">绿色是 ≥100 分的部分。JLPT 实际用等值换算算分，这里只是近似。</p></div>`;
   }
+  /* 对策 → 不会时怎么猜 */
+  function gGuess() {
+    const G = window.GUESS, cnt = [0, 0, 0, 0];
+    G.keys.forEach(([, k]) => [...k].forEach(c => cnt[+c - 1]++));
+    const tot = cnt.reduce((a, b) => a + b, 0), mx = Math.max(...cnt);
+    $('#gbody').innerHTML = `
+    <div class="card">
+      <h2>正确答案在第几个？</h2>
+      <p class="muted sm">统计了能拿到的回忆版答案（非官方）：${G.keys.map(k => esc(k[0])).join('、')}，共 ${tot} 题。</p>
+      ${cnt.map((n, i) => `<div class="secrow"><span>选项 ${i + 1}</span><div class="pbar"><i style="width:${n / mx * 100}%"></i></div><span>${n} 题（${pct(n / tot)}）</span></div>`).join('')}
+      <div class="note sm" style="margin-top:10px"><b>结论：</b>正确答案的位置分布得很均匀，这符合 JLPT 出题时会刻意平衡答案位置的做法。“全选 3”“选最长的”“答案不会连续重复”这类说法都没有依据，<b>纯猜的期望命中率就是 25%</b>（即時応答 3 选 1，是 33%）。样本只有 ${tot} 题，只能说明没有明显的偏向。</div>
+    </div>
+    <div class="card">
+      <h2>能提高猜中率的只有排除法</h2>
+      <div class="tbl-wrap"><table class="mini"><thead><tr><th>能排除几个</th><th>猜中率</th><th>10 道不会的言語知識题，期望多拿</th></tr></thead><tbody>
+        ${[0, 1, 2].map(k => { const p = 1 / (4 - k); return `<tr><td>${k === 0 ? '一个都排除不了' : `排除 ${k} 个`}</td><td class="num"><b>${pct(p)}</b></td><td class="num">约 ${(10 * p * 1.36).toFixed(1)} 分</td></tr>`; }).join('')}
+      </tbody></table></div>
+      <p class="muted sm">按言語知識平均每题约 1.4 分估算（官方不公布每题分值，这里只是参考）。<b>永远不要空着</b>：答错不扣分，空着就一定是 0 分。</p>
+    </div>
+    <div class="card">
+      <h2>各题型怎样排除</h2>
+      ${G.rules.map((r, i) => `<div class="tip"><div class="tip-h"><span class="tip-n">${i + 1}</span><span class="jp">${esc(r[0])}</span></div><div class="tip-b">${esc(r[1])}</div></div>`).join('')}
+    </div>
+    <div class="card">
+      <h2>考场上的“猜题”流程</h2>
+      <ol>
+        <li>一题卡住超过 1 分钟：先用上面的方法排除，在剩下的选项里选一个，涂上，在题号旁边做记号。</li>
+        <li>做完一个大题马上涂卡，不要攒到最后。</li>
+        <li>最后 5 分钟：所有没做的题先全部涂上（不要空着），再回头看做了记号的题。</li>
+      </ol>
+    </div>`;
+  }
+
   function gLib() {
     $('#gbody').innerHTML = `
     <div class="card"><h2>言語知識・読解 各大题</h2><div class="tbl-wrap"><table><thead><tr><th>大题</th><th>内容</th><th>题数</th><th class="hide-sm">要点</th></tr></thead><tbody>${L.parts.map(r => `<tr><td class="jp">${r[0]}</td><td class="jp">${r[1]}</td><td>${r[2]}</td><td class="hide-sm muted">${r[4]}</td></tr>`).join('')}</tbody></table></div></div>
