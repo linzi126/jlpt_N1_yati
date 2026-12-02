@@ -60,6 +60,7 @@
     if (k === 'exam') { show('exam'); startExam(v, null, { predict: '压题卷', random: '随机卷', wrong: '错题卷' }[v]); }
     else if (k === 'only') { show('exam'); startExam('predict', v.split(','), { grammar: '文法专项', longread: '中文・長文・統合・主張' }[v] || '文字词汇专项'); }
     else if (k === 'listen') { eSub = 'listen'; lsState = null; show('exam'); }
+    else if (k === 'vocab') { show('predict', 'vocab'); vQuiz('open'); }
     else if (k === 'core') {
       const r = E.buildCoreQuiz(qstats, mastered, v);
       if (!r.n) { alert('必考考点已经全部过关了 🎉'); return; }
@@ -115,7 +116,7 @@
       <a class="kpi" href="#" data-go="review:today"><span>今日复习</span><b>${q.due.length + q.fresh.length}</b><small>张卡片</small></a>
       <a class="kpi" href="#" data-go="review:track"><span>待重测错题</span><b>${tc.retest}</b><small>巩固中 ${tc.firm}</small></a>
       <a class="kpi" href="#" data-go="predict:core"><span>必考考点过关</span><b>${cs.pass}/${cs.total}</b><small>未过关 ${cs.fail} · 未测 ${cs.todo}</small></a>
-      <a class="kpi" href="#" data-go="review:stats"><span>做题记录</span><b>${history.length}</b><small>次 · 看分析</small></a>
+      <a class="kpi" href="#" data-go="predict:vocab"><span>必背词汇过关</span><b>${vocabStats().pass}/${vocabStats().total}</b><small>未过关 ${vocabStats().fail} · 未测 ${vocabStats().todo}</small></a>
     </div>
 
     <div class="card">
@@ -295,6 +296,108 @@
     });
   }
 
+  /* ---------- 必背词汇 120：过关测验 + 卡片背诵 ---------- */
+  let vstats = E.load('vstats', {});
+  const VL = () => (window.VOCAB || []).map(v => ({ w: v[0], r: v[1], m: v[2], cat: v[3], eq: v[4] }));
+  const vStatus = w => { const s = vstats[w]; return !s ? 'todo' : s.streak > 0 ? 'pass' : 'fail'; };
+  const vRecord = (w, ok) => { const s = vstats[w] || { n: 0, ok: 0, streak: 0 }; s.n++; if (ok) { s.ok++; s.streak++; } else s.streak = 0; s.last = E.today(); vstats[w] = s; E.save('vstats', vstats); };
+  function vocabStats() { const c = { total: 0, pass: 0, fail: 0, todo: 0 }; VL().forEach(v => { c.total++; c[vStatus(v.w)]++; }); return c; }
+  /* 读音陷阱：长音、促音、浊音（和真题 漢字読み 的干扰项一样） */
+  function readingTraps(r, others) {
+    const V = 'かがきぎくぐけげこごさざしじすずせぜそぞただちぢつづてでとどはばひびふぶへべほぼ', vm = {};
+    for (let i = 0; i < V.length; i += 2) { vm[V[i]] = V[i + 1]; vm[V[i + 1]] = V[i]; }
+    const O = 'おこごそぞとどのほぼもよろょゅうくぐすずつぬふぶむゆる', K = 'かきくけこさしすせそたちつてとぱぴぷぺぽ';
+    const out = new Set(), s = [...r];
+    s.forEach((c, i) => {
+      if (vm[c]) out.add(s.slice(0, i).concat(vm[c], s.slice(i + 1)).join(''));           // 清浊互换
+      if (c === 'う' && i > 0) out.add(s.slice(0, i).concat(s.slice(i + 1)).join(''));      // 去掉长音
+      if (O.includes(c) && i < s.length - 1 && !'うんっゃゅょぁぃぅぇぉ'.includes(s[i + 1]) && !'ゃゅょ'.includes(c) && (i === 0 || !'う'.includes(s[i - 1]))) out.add(s.slice(0, i + 1).concat('う', s.slice(i + 1)).join('')); // 加长音
+      if (c === 'っ') { out.add(s.slice(0, i).concat(s.slice(i + 1)).join('')); out.add(s.slice(0, i).concat('つ', s.slice(i + 1)).join('')); } // 去掉促音
+      if (i > 0 && K.includes(c) && s[i - 1] !== 'っ' && s[i - 1] !== 'ん') out.add(s.slice(0, i).concat('っ', s.slice(i)).join('')); // 加促音
+    });
+    out.delete(r);
+    let arr = [...out].sort(() => Math.random() - 0.5).slice(0, 3);
+    if (arr.length < 3) others.filter(x => x !== r && !arr.includes(x)).sort(() => Math.random() - 0.5).slice(0, 3 - arr.length).forEach(x => arr.push(x));
+    return arr;
+  }
+  function vQuestion(v, all) {
+    const same = all.filter(x => x.cat === v.cat && x.w !== v.w).sort(() => Math.random() - 0.5);
+    let type, ans, wrongs;
+    if (v.cat === 'kanji') { type = '读音是？'; ans = v.r; wrongs = readingTraps(v.r, all.filter(x => x.r).map(x => x.r)); }
+    else if (v.eq && Math.random() < 0.6) { type = '意思最接近的是？（言い換え）'; ans = v.eq; wrongs = all.filter(x => x.eq && x.eq !== v.eq).sort(() => Math.random() - 0.5).slice(0, 3).map(x => x.eq); }
+    else { type = '意思是？'; ans = v.m; wrongs = same.slice(0, 3).map(x => x.m); }
+    const sh = E.shuffleOpts([ans].concat(wrongs), 0);
+    return { v, type, o: sh.o, a: sh.a };
+  }
+  let vq = null;
+  function vQuiz(mode) {
+    const all = VL(), order = { fail: 0, todo: 1, pass: 2 };
+    let pool = mode === 'all' ? all.slice().sort(() => Math.random() - 0.5) : all.filter(v => vStatus(v.w) !== 'pass').sort((a, b) => order[vStatus(a.w)] - order[vStatus(b.w)] || Math.random() - 0.5);
+    if (!pool.length) { alert('必背词汇已经全部过关了 🎉'); return; }
+    vq = { list: pool.slice(0, 20).map(v => vQuestion(v, all)), i: 0, ok: 0, mode };
+    vqRender();
+  }
+  function vqRender() {
+    const q = vq.list[vq.i];
+    if (!q) {
+      const c = vocabStats();
+      openSheet(`<div class="sheet-h"><b>必背词汇 · 本轮结果</b><button class="x" data-close>✕</button></div>
+        <div class="result-h"><div class="stat">${vq.ok}<small> / ${vq.list.length}</small></div><div class="ring" style="--p:${vq.ok / vq.list.length}"><span>${pct(vq.ok / vq.list.length)}</span></div></div>
+        <p>词汇过关：<b>${c.pass}</b> / ${c.total}，未过关 ${c.fail}，未测 ${c.todo}。</p>
+        <div class="row sticky-b"><button class="btn" id="vqAgain">${c.fail + c.todo ? '再测未过关的' : '全部再测一轮'}</button><button class="btn ghost" data-close>关闭</button></div>`);
+      $('#vqAgain').onclick = () => vQuiz(c.fail + c.todo ? 'open' : 'all');
+      if (pSub === 'vocab' && $('#tab-predict').classList.contains('on')) pVocab();
+      return;
+    }
+    openSheet(`<div class="sheet-h"><b>必背词汇</b><span class="muted">${vq.i + 1} / ${vq.list.length} · 对 ${vq.ok}</span><button class="x" data-close>✕</button></div>
+      <div class="prog"><i style="width:${vq.i / vq.list.length * 100}%"></i></div>
+      <div class="vq-w jp">${esc(q.v.w)}</div><div class="muted center">${esc(window.VOCAB_CAT[q.v.cat])} · ${q.type}</div>
+      <div class="opts col" id="vqOpts" style="margin-top:14px">${q.o.map((o, j) => `<label data-j="${j}">${j + 1}. ${esc(o)}</label>`).join('')}</div>
+      <div class="exp" id="vqExp"></div><div style="height:16px"></div>`);
+    let done = false;
+    $$('#vqOpts label').forEach(l => l.onclick = () => {
+      if (done) return; done = true;
+      const j = +l.dataset.j, ok = j === q.a; if (ok) vq.ok++;
+      vRecord(q.v.w, ok);
+      $$('#vqOpts label').forEach(x => { const k = +x.dataset.j; if (k === q.a) x.classList.add('right'); else if (k === j) x.classList.add('bad'); });
+      $('#vqExp').innerHTML = `${ok ? '✔' : '✘'} <b class="jp">${esc(q.v.w)}</b>${q.v.r ? `（${esc(q.v.r)}）` : ''}：${esc(q.v.m)}${q.v.eq ? `　≈ <span class="jp">${esc(q.v.eq)}</span>` : ''}
+        ${q.v.cat === 'kanji' && !ok ? '<div class="muted sm">漢字読み 的干扰项就是长音、促音、浊音的变化，记读音时要特别注意这几处。</div>' : ''}
+        <div class="row"><button class="btn wide" id="vqNext">下一题 ▶</button></div>`;
+      $('#vqNext').onclick = () => { vq.i++; vqRender(); };
+    });
+  }
+  function vFlash() {
+    const list = VL().filter(v => vStatus(v.w) !== 'pass');
+    if (!list.length) { alert('必背词汇已经全部过关了 🎉'); return; }
+    let i = 0;
+    const draw = () => {
+      const v = list[i];
+      if (!v) { closeSheet(); if (pSub === 'vocab') pVocab(); return; }
+      openSheet(`<div class="sheet-h"><b>卡片背诵（未过关 ${list.length}）</b><span class="muted">${i + 1} / ${list.length}</span><button class="x" data-close>✕</button></div>
+        <div class="vq-w jp">${esc(v.w)}</div><div class="muted center">${esc(window.VOCAB_CAT[v.cat])}</div>
+        <div class="flash"><div class="back" id="vfB" style="display:none"><b class="jp">${esc(v.r || v.w)}</b>　${esc(v.m)}${v.eq ? `<br>≈ <span class="jp">${esc(v.eq)}</span>` : ''}</div></div>
+        <div class="row" id="vfBtns"><button class="btn wide" id="vfShow">看答案</button></div><div style="height:16px"></div>`);
+      $('#vfShow').onclick = () => { $('#vfB').style.display = ''; $('#vfBtns').innerHTML = '<button class="btn ghost wide" id="vfNo">没记住</button><button class="btn wide" id="vfYes">记住了</button>'; $('#vfNo').onclick = () => { vRecord(v.w, false); i++; draw(); }; $('#vfYes').onclick = () => { vRecord(v.w, true); i++; draw(); }; };
+    };
+    draw();
+  }
+  function vocabCard() {
+    const c = vocabStats(), all = VL();
+    return `<div class="card core">
+      <div class="row between"><h2>必背词汇 ${c.total} · 过关进度</h2></div>
+      <p class="muted sm">问题1–4 高频词：训读动词、特殊读音、副词和拟态语、片假名、汉语名词。读音题的干扰项按真题出法，<b>专考长音、促音、浊音</b>。答对算过关，答错退回。</p>
+      <div class="stack">${['pass', 'fail', 'todo'].map(k => c[k] ? `<i class="st-${CORE_ST[k][1]}" style="flex:${c[k]}"></i>` : '').join('')}</div>
+      <div class="legend">${['pass', 'fail', 'todo'].map(k => `<span><span class="dot st-${CORE_ST[k][1]}"></span>${CORE_ST[k][0]} <b>${c[k]}</b></span>`).join('')}</div>
+      <div class="bigbtns two" style="margin-top:12px">
+        <button class="bigbtn" data-vq="open" ${c.fail + c.todo ? '' : 'disabled'}><b>快速测 20 题</b><span>只测未过关的，答错的优先</span></button>
+        <button class="bigbtn" data-vq="flash"><b>卡片背诵</b><span>未过关的词，自己判断记没记住</span></button>
+      </div>
+      <details style="margin-top:10px"><summary class="muted">查看全部 ${c.total} 个词</summary>
+        ${Object.entries(window.VOCAB_CAT).map(([k, name]) => `<h3>${name}</h3><div class="vlist">${all.filter(v => v.cat === k).map(v => `<div class="vrow"><span class="dot st-${CORE_ST[vStatus(v.w)][1]}"></span><b class="jp">${esc(v.w)}</b><span class="jp muted">${esc(v.r)}</span><span>${esc(v.m)}${v.eq ? ` ≈ <span class="jp">${esc(v.eq)}</span>` : ''}</span></div>`).join('')}</div>`).join('')}
+      </details>
+    </div>`;
+  }
+
   const VOCAB_TYPES = [
     ['問題1 漢字読み', '训读动词/形容词 ≥2 题（～う・～む・～しい）', 0.85, '賄う・阻む・潔い・煩わしい・損なう'],
     ['問題1 漢字読み', '促音/长音/浊音陷阱 ≥1 题', 0.90, '発足（ほっそく）・会釈（えしゃく）・頓挫'],
@@ -312,7 +415,7 @@
   }
   function pVocab() {
     const v = E.predictVocab();
-    $('#pbody').innerHTML = `
+    $('#pbody').innerHTML = vocabCard() + `
     <div class="card"><h2>文字词汇：题型押题</h2><p class="muted">N1 词汇量太大，押单个词意义不大；押“会怎么考”更划算。以下是根据近年出题风格的估计。</p>${typeTable(VOCAB_TYPES)}</div>
     <div class="card"><h2>近两场已考词汇（回忆版）</h2><p class="muted">同一个词连续两场都考的情况很少见，但同一系列的词经常考，比如 ～やか 系（すみやか・しなやか・ささやか）、承 系（承諾・承認・継承）。</p>
       ${Object.entries(window.RECENT_VOCAB).map(([k, arr]) => `<h3>${k}</h3><div class="chips jp">${arr.map(w => `<span>${esc(w)}</span>`).join('')}</div>`).join('')}</div>
@@ -320,6 +423,7 @@
       <div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>#</th><th>题型</th><th>词</th><th>答案</th><th>概率</th></tr></thead><tbody>
       ${v.map((x, i) => `<tr><td>${i + 1}</td><td><span class="tag">${x.type}</span></td><td class="jp"><b>${esc(x.word)}</b></td><td class="jp">${esc(x.ans)}</td><td>${pct(x.p, 1)}</td></tr>`).join('')}
       </tbody></table></div></details>`;
+    $$('#pbody [data-vq]').forEach(b => b.onclick = () => b.dataset.vq === 'flash' ? vFlash() : vQuiz(b.dataset.vq));
   }
   const READ_THEMES = [
     ['科技与人（AI、数字化、信息社会）', 0.70, '2025–2026 年最热的话题，论点通常是“技术本身无罪，关键在人怎么用”'],
@@ -1019,6 +1123,7 @@ ${lines}
     return `<h2>N1 考前速查表 · 2026/12/6</h2>
       <h3>必考 ${top.length} 考点（✓ 已过关 / ✗ 未过关 / ・ 未检测）</h3>
       <table class="cheat"><thead><tr><th></th><th>句型</th><th>意思</th><th class="hide-sm">接续</th></tr></thead><tbody>${top.map(g => { const st = E.coreStatus(g.id, qstats, mastered), d = (window.GDETAIL || {})[g.id] || {}; return `<tr class="${st === 'fail' ? 'cheat-bad' : ''}"><td>${st === 'pass' ? '✓' : st === 'fail' ? '✗' : '・'}</td><td class="jp"><b>${esc(g.pattern)}</b></td><td>${esc(g.meaning)}</td><td class="hide-sm jp">${esc(d.jx || '')}</td></tr>`; }).join('')}</tbody></table>
+      ${(() => { const vs = VL().filter(v => vStatus(v.w) !== 'pass'); return vs.length ? `<h3>还没过关的词汇（${vs.length}）</h3><table class="cheat"><tbody>${vs.map(v => `<tr><td class="jp"><b>${esc(v.w)}</b></td><td class="jp">${esc(v.r)}</td><td>${esc(v.m)}${v.eq ? ' ≈ ' + esc(v.eq) : ''}</td></tr>`).join('')}</tbody></table>` : ''; })()}
       <h3>易混句型</h3><table class="cheat"><tbody>${L.confusing.map(c => `<tr><td class="jp"><b>${esc(c[0])}</b></td><td>${esc(c[1])}</td></tr>`).join('')}</tbody></table>
       <h3>敬语速查</h3><table class="cheat"><thead><tr><th>普通</th><th>尊敬语</th><th>谦让语</th></tr></thead><tbody>${L.keigo.map(r => `<tr>${r.map(x => `<td class="jp">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>
       ${wk.length ? `<h3>我的高频错题</h3><ul>${wk.map(([k]) => cardFront('w:' + k) ? `<li>${cardBack('w:' + k)}</li>` : '').join('')}</ul>` : ''}
@@ -1183,7 +1288,7 @@ ${lines}
     <div class="card"><h2>数据管理</h2><p class="muted">学习记录只保存在这台手机的浏览器里。换手机或清理浏览器数据之前，请先导出备份。</p>
       <div class="row"><button class="btn ghost" id="bkOut">导出备份</button><button class="btn ghost" id="bkIn">导入备份</button><button class="btn ghost" id="bkReset">清空全部记录</button></div></div>`;
     bindG('#gbody'); bindMastered('#gbody');
-    const KEYS = ['mastered', 'history', 'wrong', 'srs', 'qstats', 'fixed', 'sprint', 'aiNotes', 'passIn', 'packs', 'heatOverride', 'params', 'tierOpen'];
+    const KEYS = ['mastered', 'history', 'wrong', 'srs', 'qstats', 'fixed', 'sprint', 'aiNotes', 'vstats', 'passIn', 'packs', 'heatOverride', 'params', 'tierOpen'];
     $('#bkOut').onclick = () => { const d = {}; KEYS.forEach(k => d[k] = E.load(k, null)); copyText(JSON.stringify(d), '备份已复制到剪贴板，请粘贴保存到备忘录或者发给自己'); };
     $('#bkIn').onclick = () => { const t = prompt('粘贴备份内容：'); if (!t) return; try { const d = JSON.parse(t); KEYS.forEach(k => { if (d[k] != null) E.save(k, d[k]); }); location.reload(); } catch (e) { alert('备份格式不对'); } };
     $('#bkReset').onclick = () => { if (confirm('确定清空全部学习记录？清空后无法恢复。')) { KEYS.forEach(k => { try { localStorage.removeItem('n1_' + k); } catch (e) {} }); location.reload(); } };

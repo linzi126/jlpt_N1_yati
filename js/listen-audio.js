@@ -198,5 +198,140 @@ window.LISTEN_AUDIO = {
    1
   ],
   "dur": 20.6
+ },
+ "listen:wp5ezy": {
+  "f": "wp5ezy",
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "dur": 21.8
+ },
+ "listen:uorcbk": {
+  "f": "uorcbk",
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "dur": 19.1
+ },
+ "listen:1qskpoo": {
+  "f": "1qskpoo",
+  "order": [
+   2,
+   1,
+   0
+  ],
+  "dur": 20
+ },
+ "listen:k02o5d": {
+  "f": "k02o5d",
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "dur": 17.4
+ },
+ "listen:4hlnwe": {
+  "f": "4hlnwe",
+  "order": [
+   2,
+   1,
+   0
+  ],
+  "dur": 20
+ },
+ "listen:1p2b87p": {
+  "f": "1p2b87p",
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "dur": 21.4
+ },
+ "listen:aexk4b": {
+  "f": "aexk4b",
+  "order": [
+   0,
+   2,
+   1
+  ],
+  "dur": 19.4
+ },
+ "listen:ufipsx": {
+  "f": "ufipsx",
+  "order": [
+   2,
+   0,
+   1
+  ],
+  "dur": 20.2
+ },
+ "listen:1m04lii": {
+  "f": "1m04lii",
+  "order": [
+   2,
+   0,
+   1
+  ],
+  "dur": 18.6
+ },
+ "listen:2tzo3q": {
+  "f": "2tzo3q",
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "dur": 20.8
+ },
+ "listen:oyhb00": {
+  "f": "oyhb00",
+  "order": [
+   1,
+   0,
+   2
+  ],
+  "dur": 18.1
+ },
+ "listen:1ld13p0": {
+  "f": "1ld13p0",
+  "order": [
+   1,
+   2,
+   0
+  ],
+  "dur": 18.5
+ },
+ "listen:xelhao": {
+  "f": "xelhao",
+  "order": [
+   2,
+   0,
+   1
+  ],
+  "dur": 22.2
+ },
+ "listen:8qgr0z": {
+  "f": "8qgr0z",
+  "order": [
+   0,
+   1,
+   2
+  ],
+  "dur": 18.6
+ },
+ "listen:p8tsz7": {
+  "f": "p8tsz7",
+  "order": [
+   2,
+   1,
+   0
+  ],
+  "dur": 19.5
  }
 };

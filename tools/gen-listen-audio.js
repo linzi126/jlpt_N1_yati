@@ -9,7 +9,7 @@
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 global.window = global; global.localStorage = undefined;
-['data', 'data-extra', 'data-reading', 'engine'].forEach(f => require(path.join(ROOT, 'js', f + '.js')));
+['data', 'data-extra', 'data-reading', 'data-judge', 'data-core', 'data-vocab', 'engine'].forEach(f => require(path.join(ROOT, 'js', f + '.js')));
 const E = window.ENGINE;
 
 
