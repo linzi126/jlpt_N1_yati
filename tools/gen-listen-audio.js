@@ -21,9 +21,9 @@ const NUMS = ['いち。', 'に。', 'さん。'];
 const VOICES = [['Ichiro', 'Haruka'], ['Haruka', 'Ichiro'], ['Ayumi', 'Ichiro'], ['Ichiro', 'Ayumi']];
 
 function seededOrder(key, n) {
-  let h = 0; for (const c of key) h = (h * 131 + c.charCodeAt(0)) >>> 0;
+  let h = 0; for (const c of key) h = (Math.imul(h, 131) + c.charCodeAt(0)) >>> 0;
   const idx = [...Array(n).keys()];
-  for (let i = n - 1; i > 0; i--) { h = (h * 1103515245 + 12345) >>> 0; const j = h % (i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  for (let i = n - 1; i > 0; i--) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; const j = (h >>> 16) % (i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; }
   return idx;
 }
 function readWav(file) {

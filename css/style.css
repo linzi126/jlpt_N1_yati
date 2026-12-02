@@ -251,3 +251,13 @@ table.score td, table.score th { padding: 6px 6px; }
 tr.subhead td { background: var(--soft); padding-top: 10px; }
 tr.subtotal td { font-weight: 600; border-bottom: 1px solid var(--ink); }
 tr.need td { font-size: 13px; color: var(--muted); padding-bottom: 12px; }
+/* 必考过关 */
+.core { border: 2px solid var(--line); }
+.bigbtns.two { grid-template-columns: 1fr 1fr; }
+.chips .clk { cursor: pointer; border: 1px solid var(--st-critical); background: transparent; }
+.cz summary { display: block; }
+.cz-h { display: flex; gap: 8px; align-items: center; } .cz-h b { flex: 1; font-size: 16px; }
+.cz-b { margin-top: 10px; display: grid; gap: 6px; font-size: 14px; }
+.cz-fail { border-left: 4px solid var(--st-critical); } .cz-todo { border-left: 4px solid var(--st-warning); } .cz-pass { border-left: 4px solid var(--st-good); }
+.cz-pass .cz-h b { color: var(--muted); }
+tr.cheat-bad td { background: var(--accent-soft); }

@@ -5,8 +5,8 @@ window.LISTEN_AUDIO = {
   "f": "jsriuk",
   "order": [
    2,
-   0,
-   1
+   1,
+   0
   ],
   "dur": 18.6
  },
@@ -14,8 +14,8 @@ window.LISTEN_AUDIO = {
   "f": "6wm9ja",
   "order": [
    1,
-   2,
-   0
+   0,
+   2
   ],
   "dur": 19.2
  },
@@ -23,44 +23,44 @@ window.LISTEN_AUDIO = {
   "f": "i900y8",
   "order": [
    1,
-   2,
-   0
+   0,
+   2
   ],
   "dur": 18.8
  },
  "listen:ahfvtt": {
   "f": "ahfvtt",
   "order": [
+   0,
    1,
-   2,
-   0
+   2
   ],
   "dur": 18.9
  },
  "listen:18tsknl": {
   "f": "18tsknl",
   "order": [
+   1,
    2,
-   0,
-   1
+   0
   ],
   "dur": 17.6
  },
  "listen:143fkq2": {
   "f": "143fkq2",
   "order": [
-   1,
+   2,
    0,
-   2
+   1
   ],
   "dur": 18.7
  },
  "listen:1m79xcn": {
   "f": "1m79xcn",
   "order": [
-   1,
    0,
-   2
+   2,
+   1
   ],
   "dur": 18.5
  },
@@ -68,17 +68,17 @@ window.LISTEN_AUDIO = {
   "f": "1258ro",
   "order": [
    1,
-   2,
-   0
+   0,
+   2
   ],
   "dur": 17.9
  },
  "listen:1qpfubc": {
   "f": "1qpfubc",
   "order": [
-   1,
+   2,
    0,
-   2
+   1
   ],
   "dur": 17.7
  },
@@ -95,26 +95,26 @@ window.LISTEN_AUDIO = {
   "f": "1qywppv",
   "order": [
    1,
-   2,
-   0
+   0,
+   2
   ],
   "dur": 16.7
  },
  "listen:ehlvq2": {
   "f": "ehlvq2",
   "order": [
-   2,
+   1,
    0,
-   1
+   2
   ],
   "dur": 18.7
  },
  "listen:p3op16": {
   "f": "p3op16",
   "order": [
-   1,
+   0,
    2,
-   0
+   1
   ],
   "dur": 19.1
  },
@@ -130,9 +130,9 @@ window.LISTEN_AUDIO = {
  "listen:bheefx": {
   "f": "bheefx",
   "order": [
-   1,
+   0,
    2,
-   0
+   1
   ],
   "dur": 19
  },
@@ -148,18 +148,18 @@ window.LISTEN_AUDIO = {
  "listen:datokb": {
   "f": "datokb",
   "order": [
+   2,
    1,
-   0,
-   2
+   0
   ],
   "dur": 17.5
  },
  "listen:yprvpm": {
   "f": "yprvpm",
   "order": [
+   0,
    1,
-   2,
-   0
+   2
   ],
   "dur": 22.6
  },
@@ -175,9 +175,9 @@ window.LISTEN_AUDIO = {
  "listen:11q08nd": {
   "f": "11q08nd",
   "order": [
+   1,
    2,
-   0,
-   1
+   0
   ],
   "dur": 21.3
  },
@@ -193,9 +193,9 @@ window.LISTEN_AUDIO = {
  "listen:i40a26": {
   "f": "i40a26",
   "order": [
-   1,
+   0,
    2,
-   0
+   1
   ],
   "dur": 20.6
  }

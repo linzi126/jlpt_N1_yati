@@ -171,6 +171,34 @@
     return { exam: E.buildRetest(picks), total: picks.length, sameG, unseen, short };
   };
 
+  /* ---------- 必考考点“过关”判定 ----------
+   * 用题目说话，不靠手动打勾：
+   *   pass 已过关：做过这个考点的题，而且每道题最近一次都答对了
+   *   fail 未过关：这个考点有题最近一次答错了
+   *   todo 未检测：还没做过这个考点的题（手动勾了“已掌握”也算过关，但会被做错推翻）
+   */
+  E.coreStatus = function (id, qstats, mastered) {
+    const att = E.questionsFor(id).map(r => r.key).filter(k => qstats[k]);
+    if (!att.length) return mastered && mastered[id] ? 'pass' : 'todo';
+    return att.some(k => qstats[k].streak === 0) ? 'fail' : 'pass';
+  };
+  E.coreList = function () { return E.predictGrammar().filter(g => g.tier === 'S' || g.tier === 'A'); };
+  /* 过关测验：每个考点出 1 题（优先没做过的，其次最近答错的），only = 'open' 时只测未过关和未检测的 */
+  E.buildCoreQuiz = function (qstats, mastered, only) {
+    const keys = [];
+    E.coreList().forEach(g => {
+      if (only === 'open' && E.coreStatus(g.id, qstats, mastered) === 'pass') return;
+      const rel = E.questionsFor(g.id).filter(r => r.sec !== 'passage');
+      const pool = rel.length ? rel : E.questionsFor(g.id);
+      if (!pool.length) return;
+      const score = r => { const s = qstats[r.key]; return !s ? 0 : s.streak === 0 ? 1 : 2 + s.n; };
+      const best = Math.min(...pool.map(score));
+      const cand = pool.filter(r => score(r) === best);
+      keys.push(cand[Math.floor(Math.random() * cand.length)].key);
+    });
+    return { exam: E.buildRetest(keys), n: keys.length };
+  };
+
   /* 某考点相关的题（例题） */
   E.questionsFor = function (gid) {
     const out = [];
