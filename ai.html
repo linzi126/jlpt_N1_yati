@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>AI 辅助 · JLPT N1</title>
+<style>
+:root { color-scheme:light; font-family:system-ui,"Noto Sans SC",sans-serif; color:#162b27; background:#edf4f0; }
+* { box-sizing:border-box; }
+body { margin:0; }
+main { max-width:48rem; margin:auto; padding:2rem 1rem 3rem; }
+a { color:#125c49; text-underline-offset:.22em; }
+h1 { margin:.9rem 0 .4rem; font-size:clamp(2rem,7vw,3rem); }
+p { margin:.5rem 0 1rem; color:#40594f; line-height:1.55; }
+section { padding:1.2rem; margin:1rem 0; background:#fff; border:1px solid #cdded5; border-radius:1rem; }
+label,legend { font-weight:650; }
+fieldset { padding:0; border:0; margin:0 0 1.15rem; }
+legend { margin-bottom:.55rem; }
+.modes,.actions { display:flex; gap:.55rem; flex-wrap:wrap; align-items:center; }
+.modes label { display:flex; align-items:center; gap:.35rem; padding:.55rem .7rem; border:1px solid #cdded5; border-radius:.55rem; font-weight:500; }
+input { accent-color:#125c49; }
+textarea { display:block; width:100%; padding:.8rem; margin:.5rem 0 1rem; border:1px solid #99b3a7; border-radius:.55rem; resize:vertical; font:inherit; line-height:1.6; background:#fafdfb; color:inherit; }
+button,.action { display:inline-block; padding:.65rem .9rem; border-radius:.55rem; border:1px solid #125c49; background:#125c49; color:white; font:inherit; font-weight:650; text-decoration:none; cursor:pointer; }
+.secondary { background:white; color:#125c49; }
+[hidden] { display:none !important; }
+#status { margin:.65rem 0 0; min-height:1.5em; }
+</style>
+</head>
+<body>
+<main>
+  <a href="./">← 返回 N1 学习站</a>
+  <h1>AI 辅助</h1>
+  <p>整理好题目和讲解要求，再复制给你使用的 AI。</p>
+  <section>
+    <form id="form">
+      <fieldset>
+        <legend>想怎么学</legend>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="explain" checked> 逐项讲解</label>
+          <label><input type="radio" name="mode" value="compare"> 易混辨析</label>
+          <label><input type="radio" name="mode" value="practice"> 同考点练习</label>
+        </div>
+      </fieldset>
+      <label for="question">题目、选项或想弄懂的表达</label>
+      <textarea id="question" rows="8" required placeholder="可以粘贴整道错题，也可以只输入两个容易混淆的日语表达。"></textarea>
+      <button type="submit">生成提示词</button>
+    </form>
+  </section>
+  <section id="result" hidden>
+    <label for="prompt">发给 AI 的提示词</label>
+    <textarea id="prompt" rows="9" readonly></textarea>
+    <div class="actions">
+      <button id="copy" type="button">复制提示词</button>
+      <a class="action secondary" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">打开 ChatGPT</a>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+</main>
+<script>
+(() => {
+  const form = document.getElementById('form');
+  const question = document.getElementById('question');
+  const prompt = document.getElementById('prompt');
+  const result = document.getElementById('result');
+  const status = document.getElementById('status');
+  const instructions = {
+    explain: '请用中文讲解这道 JLPT N1 题。逐项引用日语选项，并分别说明：① 中文意思；② 常见搭配或语法接续，附一个日语例子；③ 本题选或排除的具体理由，引用题干或原文。读解或听解的选项若是整句，解释其中关键表达。若存在多解，请注明依据。',
+    compare: '请用中文比较以下日语表达。分别说明中文意思、接续、固定搭配、语气和适用场景，并各给一个日语例句。指出哪些语境下互换会改变意思；如果附了题目，解释哪个选项最符合题干以及原因。',
+    practice: '请根据以下内容出两道原创 JLPT N1 单选题，考同一知识点但换语境。每道题给四个选项，确保只有一个自然答案。先给题目，把答案和逐项解释放在最后。解释每个选项的中文意思、常见搭配或接续以及本题选或排除的依据。',
+  };
+  const buildPrompt = () => {
+    const mode = new FormData(form).get('mode');
+    return instructions[mode] + '\n\n' + question.value.trim();
+  };
+  function generate() {
+    prompt.value = buildPrompt();
+    status.textContent = '';
+    result.hidden = false;
+  }
+  if (location.hash.length > 1) {
+    try {
+      question.value = decodeURIComponent(location.hash.slice(1));
+      if (question.value.trim()) generate();
+    } catch {
+      question.placeholder = '未能读入题目，请在这里粘贴原题。';
+    }
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!question.value.trim()) {
+      question.focus();
+      return;
+    }
+    generate();
+    prompt.focus();
+  });
+  form.addEventListener('input', () => { result.hidden = true; });
+  document.getElementById('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(prompt.value);
+      status.textContent = '已复制。打开 AI 后粘贴并发送。';
+    } catch {
+      prompt.focus();
+      prompt.select();
+      status.textContent = '请手动复制已选中的提示词。';
+    }
+  });
+})();
+</script>
+</body>
+</html>
