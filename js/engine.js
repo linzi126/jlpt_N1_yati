@@ -65,7 +65,7 @@
    * ④ P_i = 1 − e^(−λ_i)
    * 类别考点（敬语/授受/文章语法）没有逐场数据，只用 ①。
    */
-  E.DEFAULTS = { slots: 19, coverage: 0.65, k: 2, beta: 0.4, k0: 8, r1: 0.8, r2: 0.9, ai: 1, vSlots: 25, vCoverage: 0.06 };
+  E.DEFAULTS = { slots: 19, coverage: 0.65, k: 2, beta: 0.4, k0: 8, r1: 0.9, r2: 0.95, r3: 1, r4: 1, ai: 1, vSlots: 25, vCoverage: 0.06 };
   E.params = Object.assign({}, E.DEFAULTS, E.load('params', {}));
 
   E.grammarPool = function () {
@@ -87,7 +87,7 @@
       g.isCat = cats.includes(g.id);
       if (g.isCat) g.lambda = g.prior;
       else g.lambda = (g.T + P.beta * g.D + P.k0 * g.prior) / (N + P.k0);
-      g.recentFactor = g.recent === '2607' ? P.r1 : g.recent === '2512' ? P.r2 : 1;
+      g.recentFactor = ({ '2607': P.r1, '2512': P.r2, '2507': P.r3, '2412': P.r4 })[g.recent] || 1;
       g.lambda *= g.recentFactor;
       g.pData = 1 - Math.exp(-g.lambda);           // 纯数据模型的概率
       const j = (window.AI_JUDGE || {})[g.id];     // ⑤ AI 判断修正
@@ -149,7 +149,7 @@
       if (sec === 'listen' || !E.SECMAP[sec]) return;
       const q0 = E.findByKey(base); if (!q0) return;
       const g = (sec === 'passage' || sec === 'longread') ? null : q0.g;
-      const arr = window[E.SECMAP[sec]];
+      const arr = window[E.SECMAP[sec]].filter(q => !q.paper || (qstats[E.qkey(sec, q)] && qstats[E.qkey(sec, q)].n > 0)); // 押题卷的题做过之后才参与换题
       const key = q => E.qkey(sec, q), seen = q => qstats[key(q)] && qstats[key(q)].n > 0;
       const tiers = [
         q => g && q.g === g && !seen(q),                   // ① 同考点、没做过
@@ -202,7 +202,7 @@
   /* 某考点相关的题（例题） */
   E.questionsFor = function (gid) {
     const out = [];
-    E.SECTIONS.forEach(sec => window[sec.src].forEach(q => {
+    E.SECTIONS.forEach(sec => window[sec.src].forEach(q => { if (q.paper) return; // 押题卷的题不作为考点例题，保证第一次做是新题
       if (sec.key === 'passage') q.qs.forEach((sq, j) => { if (sq.g === gid) out.push({ sec: sec.key, key: E.qkey(sec.key, q) + '#' + j, q, sq }); });
       else if (q.g === gid) out.push({ sec: sec.key, key: E.qkey(sec.key, q), q });
     }));
@@ -256,7 +256,7 @@
     const wrong = E.load('wrong', {}), k = E.params.k;
     const secs = only ? E.SECTIONS.filter(s => only.includes(s.key)) : E.SECTIONS;
     return secs.map(sec => {
-      const arr = window[sec.src];
+      const arr = window[sec.src].filter(q => !q.paper || (mode === 'wrong' && wrong[E.qkey(sec.key, q)])); // 押题卷的题不进随机卷，只有做错后进错题卷
       const wfn = q => {
         if (mode === 'random') return 1;
         if (mode === 'wrong') return wrong[E.qkey(sec.key, q)] ? 100 : 0.01;
@@ -334,4 +334,34 @@
   };
 
   window.ENGINE = E;
+})();
+
+/* 回测：近几场的实际答案里，有多少落在当前的必考清单（S+A）里 */
+(function () {
+  const E = window.ENGINE;
+  E.backtest = function () {
+    const core = new Set(E.coreList().map(g => g.id));
+    return (window.RECENT_ANSWERS || []).map(s => {
+      const hit = s.items.filter(it => core.has(it[2]));
+      const by = {}; s.items.forEach(it => by[it[1]] = (by[it[1]] || 0) + 1);
+      return { s: s.s, complete: s.complete, n: s.items.length, hit: hit.length, hits: hit.map(it => it[0]), by };
+    });
+  };
+})();
+
+/* 押题卷：按固定结构组卷（問題1–13，不打乱题目顺序，只打乱选项） */
+(function () {
+  const E = window.ENGINE;
+  E.buildPaper = function (P) {
+    return P.sections.map(sec => {
+      const qs = [];
+      sec.items.forEach(q => {
+        const key = E.qkey(sec.src, q);
+        if (sec.src === 'passage' || sec.src === 'longread') q.qs.forEach((sq, j) => { const sh = E.shuffleOpts(sq.o, sq.a); qs.push({ sec: sec.src, key: key + '#' + j, raw: Object.assign({ parent: q, n: j + 1 }, sq), o: sh.o, a: sh.a, first: j === 0 }); });
+        else if (sec.src === 'order') { const sh = E.shuffleOpts(q.p, q.star); qs.push({ sec: sec.src, key, raw: q, o: sh.o, a: sh.a }); }
+        else { const sh = E.shuffleOpts(q.o, q.a); qs.push({ sec: sec.src, key, raw: q, o: sh.o, a: sh.a }); }
+      });
+      return { key: sec.src, title: sec.title, inst: sec.inst, qs, part: /問題([1-7])\s/.test(sec.title) ? 'lk' : 'rd' };
+    });
+  };
 })();

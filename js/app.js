@@ -61,6 +61,11 @@
     else if (k === 'only') { show('exam'); startExam('predict', v.split(','), { grammar: '文法专项', longread: '中文・長文・統合・主張' }[v] || '文字词汇专项'); }
     else if (k === 'listen') { eSub = 'listen'; lsState = null; show('exam'); }
     else if (k === 'vocab') { show('predict', 'vocab'); vQuiz('open'); }
+    else if (k === 'paper') {
+      const P = window.PAPER_2612; if (!P) return;
+      show('exam'); startExam('paper', null, P.title, E.buildPaper(P));
+      exam.limit = P.minutes * 60; exam.isPaper = true;
+    }
     else if (k === 'core') {
       const r = E.buildCoreQuiz(qstats, mastered, v);
       if (!r.n) { alert('必考考点已经全部过关了 🎉'); return; }
@@ -150,6 +155,7 @@
     return `<div class="card core">
       <div class="row between"><h2>必考 ${cs.total} 考点 · 过关进度</h2><a href="#" data-go="predict:core">清单 →</a></div>
       <p class="muted sm">必考核心 + 高概率这 ${cs.total} 个考点，覆盖了押题概率的大头。<b>做对相关题目才算过关</b>，做错会自动退回“未过关”。目标：考前全部过关。</p>
+      ${(() => { const bt = E.backtest ? E.backtest() : []; if (!bt.length) return ''; const h = bt.reduce((a, b) => a + b.hit, 0), n = bt.reduce((a, b) => a + b.n, 0); return `<p class="muted sm">回测：近 ${bt.length} 场已知的 ${n} 个文法答案里，这份清单覆盖 ${h} 个（${pct(h / n)}）。这是样本内的估计，偏乐观，<a href="#" data-go="predict:model">看依据</a>。</p>`; })()}
       <div class="stack" role="img" aria-label="已过关 ${cs.pass}，未过关 ${cs.fail}，未检测 ${cs.todo}">${['pass', 'fail', 'todo'].map(k => cs[k] ? `<i class="st-${CORE_ST[k][1]}" style="flex:${cs[k]}"></i>` : '').join('')}</div>
       <div class="legend">${['pass', 'fail', 'todo'].map(k => `<span><span class="dot st-${CORE_ST[k][1]}"></span>${CORE_ST[k][0]} <b>${cs[k]}</b></span>`).join('')}</div>
       <div class="bigbtns two" style="margin-top:12px">
@@ -182,12 +188,40 @@
   }
 
   /* ================= 押题 ================= */
-  let pSub = 'core', pFilter = { q: '', hideDone: false };
+  let pSub = 'forecast', pFilter = { q: '', hideDone: false };
   function renderPredict() {
-    $('#tab-predict').innerHTML = subtabs(pSub, [['core', '必考清单'], ['grammar', '文法分层'], ['vocab', '文字词汇'], ['reading', '读解'], ['listening', '听解'], ['model', '模型说明']]) + '<div id="pbody"></div>';
+    $('#tab-predict').innerHTML = subtabs(pSub, [['forecast', '12月预测'], ['core', '必考清单'], ['grammar', '文法分层'], ['vocab', '文字词汇'], ['reading', '读解'], ['listening', '听解'], ['model', '模型说明']]) + '<div id="pbody"></div>';
     bindSub('#tab-predict', s => { pSub = s; renderPredict(); });
-    ({ core: pCore, grammar: pGrammar, vocab: pVocab, reading: pReading, listening: pListening, model: pModel })[pSub]();
+    ({ forecast: pForecast, core: pCore, grammar: pGrammar, vocab: pVocab, reading: pReading, listening: pListening, model: pModel })[pSub]();
   }
+  /* 12 月出题预测：出题者视角，按大题 */
+  function pForecast() {
+    const F = window.PREDICT_2612 || [], P = window.PAPER_2612;
+    const core = E.coreList();
+    const COMPO = [['经典 N1 句型', 2.5, '如 ならでは・とあって・始末だ'], ['N2–N3 句型', 3.5, '如 ようがない・からには・ことなく・に限って'], ['句末语气', 2.5, '如 ていたかもしれない・はずがない・ようとしない'], ['敬语・授受', 1.5, '如 お～ください・て参る・てもらえる']];
+    $('#pbody').innerHTML = `
+    <div class="card fc-head">
+      <h2>2026年12月 N1 出题预测</h2>
+      <p class="muted sm">站在出题者的角度：先按官方题型确定每个大题的结构，再根据 2010–2025 年统计、近 4 场逐场答案和押题模型，推出“会怎么出、考哪类点、具体考哪些”。</p>
+      <div class="note sm"><b>可信度说明：</b>“题型怎么出”的把握在 80–95%；“具体考哪个句型或单词”，单个点最高也只有约 15–20%。没有人能提前知道真题。这份预测是为了让你的复习和真考的结构、考点分布尽量一致。</div>
+      ${P ? '<button class="act-btn primary" data-act="paper"><b>按这份预测做押题卷（110 分钟）</b><span>言語知識 + 読解，問題1–13 完整一套</span></button>' : ''}
+    </div>
+    <div class="card"><h2>問題5 文法 10 题的预测构成</h2>
+      <p class="muted sm">依据：2025年7月 问题5 完整答案和其他 3 场的回忆版。这是押题方向最重要的一条：经典 N1 句型只占一小部分。</p>
+      <div class="compo">${COMPO.map(c => `<div class="compo-row"><span>${c[0]}</span><div class="pbar"><i style="width:${c[1] / 4 * 100}%"></i></div><b>${c[1]} 题</b><div class="muted sm compo-ex jp">${c[2]}</div></div>`).join('')}</div>
+    </div>
+    ${F.map(f => `<div class="card fc">
+      <div class="row between"><h2 class="jp">${esc(f.part)}</h2><span class="tag">${f.n} 题</span></div>
+      <p>${esc(f.how)}</p>
+      ${f.must.map(m => `<div class="secrow"><span>${esc(m[0])}</span><div class="pbar"><i style="width:${m[1] * 100}%"></i></div><span><b>${pct(m[1])}</b></span></div>`).join('')}
+      ${f.cand ? `<div class="fc-c"><span class="muted">候选考点</span> <span class="jp">${esc(f.cand)}</span></div>` : ''}
+      ${f.avoid ? `<div class="fc-c muted"><span>近期已考、出题者大概率回避</span> <span class="jp">${esc(f.avoid)}</span></div>` : ''}
+      ${f.part.startsWith('問題5') ? `<div class="fc-c"><span class="muted">本系统必考 ${core.length} 考点</span> ${core.slice(0, 16).map(g => `<a href="#" class="jp" data-gl="${g.id}">${esc(g.pattern.replace(/（.*?）/g, ''))}</a>`).join('、')}… <a href="#" data-go="predict:core">全部 →</a></div>` : ''}
+    </div>`).join('')}`;
+    $$('#pbody [data-act]').forEach(b => b.onclick = () => runAct(b.dataset.act));
+    bindGo('#pbody');
+  }
+
   /* 必考清单：32 个考点，按“未过关 → 未检测 → 已过关”排列，点开就是背诵卡 */
   function pCore() {
     const cs = coreStats();
@@ -469,7 +503,7 @@
       <ol>
         <li><b>热度先验</b> π = S·c·mult·hᵏ / Σ(mult·hᵏ)：S≈19 个文法题位，c=考点池覆盖率，h=热度（1–5）。</li>
         <li><b>历年数据收缩估计</b> λ = (T + β·D + k0·π) / (N + k0)：T=作正确答案次数，D=作干扰项次数，N=31 场（2010-07～2025-12）。</li>
-        <li><b>近期修正</b>：2026-07 刚出现的 ×r1，2025-12 出现的 ×r2。</li>
+        <li><b>近期修正</b>：2026-07 ×r1、2025-12 ×r2、2025-07 ×r3、2024-12 ×r4（数据显示近期考过的也会再考，所以修正很弱）。</li>
         <li><b>AI 判断</b>：AI 根据出题规律（风格变化、出题轮换、长期未考的补位、干扰项频率）给部分考点 ×0.65～×1.35 的修正，每条都写了理由。</li>
         <li><b>概率</b> P = 1 − e<sup>−λ</sup>，再按排名分成 必考核心 12 / 高概率 20 / 备选 30 / 低概率。</li>
       </ol>
@@ -477,12 +511,18 @@
         <label>S <input type="number" id="mS" value="${P.slots}"></label><label>c <input type="number" id="mC" value="${P.coverage}" step="0.05"></label>
         <label>k <input type="number" id="mK" value="${P.k}" step="0.5"></label><label>β <input type="number" id="mB" value="${P.beta}" step="0.1"></label>
         <label>k0 <input type="number" id="mK0" value="${P.k0}"></label><label>r1 <input type="number" id="mR1" value="${P.r1}" step="0.05"></label>
-        <label>r2 <input type="number" id="mR2" value="${P.r2}" step="0.05"></label>
+        <label>r2 <input type="number" id="mR2" value="${P.r2}" step="0.05"></label><label>r3 <input type="number" id="mR3" value="${P.r3}" step="0.05"></label><label>r4 <input type="number" id="mR4" value="${P.r4}" step="0.05"></label>
         <label class="chk"><input type="checkbox" id="mAI" ${P.ai ? 'checked' : ''}> 启用 AI 判断</label>
       </div>
       <div class="row" style="margin-top:8px"><button class="btn" id="mSave">保存并重算</button><button class="btn ghost" id="mReset">恢复默认</button></div>
       <h3>AI 修正了哪些考点</h3>
       <div class="tbl-wrap"><table class="mini"><tbody>${Object.entries(window.AI_JUDGE).sort((a, b) => b[1][0] - a[1][0]).map(([id, [f, why]]) => GMAP[id] ? `<tr data-g="${id}" class="clk"><td class="jp"><b>${esc(GMAP[id].pattern)}</b></td><td><span class="ai ${f >= 1 ? 'up' : 'down'}">×${f}</span></td><td class="muted">${esc(why)}</td></tr>` : '').join('')}</tbody></table></div>
+      <h3>近几场问题5 的答案是什么构成（这是押题方向调整的依据）</h3>
+      ${(() => { const RA = window.RECENT_ANSWERS || [], bt = E.backtest(), B = ['N1', 'N2N3', '文末', '敬语', '接续'], BN = { N1: '经典 N1 句型', N2N3: 'N2–N3 句型', '文末': '句末语气', '敬语': '敬语・授受', '接续': '接续词' };
+        return `<div class="tbl-wrap"><table class="mini"><thead><tr><th>场次</th>${B.map(b => `<th>${BN[b]}</th>`).join('')}<th>清单命中</th></tr></thead><tbody>${RA.map((s, i) => `<tr><td>${s.s}${s.complete ? '' : '<span class="muted">（部分）</span>'}</td>${B.map(b => `<td class="num">${s.items.filter(it => it[1] === b).length || ''}</td>`).join('')}<td class="num">${bt[i].hit}/${bt[i].n}</td></tr>`).join('')}</tbody></table></div>
+        <ul class="muted sm"><li>2025年7月 问题5 的 10 个答案里，经典 N1 句型只有 2 个；其余是 N2–N3 句型、句末语气和敬语。2024年12月考生分析也说“N1 文法只出现 2 个”。</li>
+        <li>所以清单加入了“句末语气”类别和近几场实际考过的 N2–N3 句型。按近 4 场回测，覆盖率从 15% 提高到 27%（样本内估计，偏乐观）。</li>
+        <li>を受けて 在 2024年12月和2026年7月都出现过，说明刚考过的也会再考，所以“近期回避”已经调弱。</li></ul>`; })()}
       <h3>数据来源</h3>
       <ul class="muted">
         <li>历年次数：<a href="https://community.bunpro.jp/t/jlpt-n1-past-grammar-points-sorted-by-frequency/198100" target="_blank" rel="noopener">Bunpro 社区 N1 文法频次统计</a>（基于网传真题，非官方）</li>
@@ -490,7 +530,7 @@
       </ul>
       <h3>局限</h3><ul class="muted"><li>样本只有 31 场，单个考点的统计误差很大；回忆版不一定准确。</li><li>AI 判断是基于规律的推断，不是内部消息。</li><li>没有人能提前知道真题。分层的用处是决定复习顺序。</li></ul>
     </div>`;
-    $('#mSave').onclick = () => { Object.assign(E.params, { slots: +$('#mS').value, coverage: +$('#mC').value, k: +$('#mK').value, beta: +$('#mB').value, k0: +$('#mK0').value, r1: +$('#mR1').value, r2: +$('#mR2').value, ai: $('#mAI').checked ? 1 : 0 }); E.save('params', E.params); pSub = 'grammar'; renderPredict(); };
+    $('#mSave').onclick = () => { Object.assign(E.params, { slots: +$('#mS').value, coverage: +$('#mC').value, k: +$('#mK').value, beta: +$('#mB').value, k0: +$('#mK0').value, r1: +$('#mR1').value, r2: +$('#mR2').value, r3: +$('#mR3').value, r4: +$('#mR4').value, ai: $('#mAI').checked ? 1 : 0 }); E.save('params', E.params); pSub = 'grammar'; renderPredict(); };
     $('#mReset').onclick = () => { Object.assign(E.params, E.DEFAULTS); E.save('params', {}); pModel(); };
     bindG('#pbody');
   }
@@ -505,12 +545,19 @@
   }
   function eMock() {
     const wc = Object.keys(wrong).filter(k => !k.startsWith('listen:')).length;
+    const P = window.PAPER_2612, pDone = history.filter(h => h.mode === 'paper');
     $('#ebody').innerHTML = `
+    ${P ? `<div class="card paper-card">
+      <div class="row between"><h2>${esc(P.title)}</h2><span class="tag accent">110 分钟</span></div>
+      <p class="muted sm">按「押题 → 12月预测」组的一整套卷：言語知識 + 読解，問題1–13 共 ${P.sections.reduce((s, x) => s + x.items.reduce((a, q) => a + (q.qs ? q.qs.length : 1), 0), 0)} 题，题型和题量都按真题结构安排，不含听解。建议找一段完整的 110 分钟一口气做完。</p>
+      <button class="act-btn primary" id="startPaper"><b>开始押题卷（倒计时 110 分钟）</b><span>${pDone.length ? `已做过 ${pDone.length} 次，最近一次 ${pDone[pDone.length - 1].correct}/${pDone[pDone.length - 1].total}` : '还没做过。做完会分别估算言語知識和読解的分数'}</span></button>
+      <p class="muted sm"><a href="#" data-go="predict:forecast">先看出题预测 →</a></p>
+    </div>` : ''}
     <div class="card">
-      <h2>整套模拟</h2>
-      <p class="muted">問題1–7（约 44 题）+ 读解短文 2 篇 + 中文或長文 1 篇。压题卷按出题概率抽题，概率高的考点更容易被抽到。</p>
+      <h2>其他整套模拟</h2>
+      <p class="muted">問題1–7（约 44 题）+ 读解短文 2 篇 + 中文或長文 1 篇，每次从题库里重新抽题。</p>
       <div class="bigbtns">
-        <button class="bigbtn" data-mode="predict"><b>压题卷</b><span>按概率抽题</span></button>
+        <button class="bigbtn" data-mode="predict"><b>概率抽题卷</b><span>按出题概率抽题</span></button>
         <button class="bigbtn" data-mode="random"><b>随机卷</b><span>均匀抽题</span></button>
         <button class="bigbtn" data-mode="wrong" ${wc ? '' : 'disabled'}><b>错题卷</b><span>${wc} 道错题</span></button>
       </div>
@@ -527,6 +574,8 @@
     </div>
     <p class="muted center">做完的成绩、错题和解析都在「复习 → 成绩分析」。</p>`;
     $$('#ebody [data-mode]').forEach(b => b.onclick = () => startExam(b.dataset.mode, null, b.querySelector('b').textContent));
+    const sp = $('#startPaper'); if (sp) sp.onclick = () => runAct('paper');
+    bindGo('#ebody');
     $$('#ebody [data-only]').forEach(b => b.onclick = () => startExam('predict', b.dataset.only.split(','), b.querySelector('b').textContent + '专项'));
   }
   function startExam(mode, only, label, prebuilt) {
@@ -571,7 +620,16 @@
     $('#submitExam').onclick = () => { const left = exam.reduce((s, x) => s + x.qs.filter(q => q.pick == null).length, 0); if (left && !confirm(`还有 ${left} 题没做，确定交卷吗？（考场上一定不要空着）`)) return; gradeExam(); };
     $('#quitExam').onclick = () => { if (confirm('放弃这套题？')) { exam = null; renderExamTab(); } };
     clearInterval(renderExam._t);
-    renderExam._t = setInterval(() => { const el = $('#timer'); if (!el || !exam) return clearInterval(renderExam._t); const s = Math.floor((Date.now() - examStart) / 1000); el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+    renderExam._t = setInterval(() => {
+      const el = $('#timer'); if (!el || !exam) return clearInterval(renderExam._t);
+      const s = Math.floor((Date.now() - examStart) / 1000);
+      if (exam.limit) { // 押题卷：倒计时
+        const left = exam.limit - s, m = Math.floor(Math.abs(left) / 60), ss = String(Math.abs(left) % 60).padStart(2, '0');
+        el.textContent = left >= 0 ? `剩余 ${m}:${ss}` : `超时 ${m}:${ss}`;
+        el.classList.toggle('late', left < 600);
+        if (left <= 0 && !exam.timeUp) { exam.timeUp = true; alert('110 分钟到了。考场上这时会收卷，可以交卷看结果，也可以继续做完。'); }
+      } else el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }, 1000);
   }
   function explain(q) {
     const r = q.raw, ok = q.pick === q.a;
@@ -603,8 +661,18 @@
     E.save('history', history);
     renderExam(true);
     const wrongN = total - correct;
+    // 押题卷：分别估算言語知識（問題1–7）和読解（問題8–13）的得分
+    let partHTML = '';
+    if (exam.isPaper) {
+      const part = k => { const ss = exam.filter(s => s.part === k), c = ss.reduce((a, s) => a + s.qs.filter(q => q.pick === q.a).length, 0), n = ss.reduce((a, s) => a + s.qs.length, 0); return { c, n, sc: Math.round(c / n * 60) }; };
+      const lk = part('lk'), rd = part('rd');
+      const row = (name, p) => `<div class="secrow"><span><b>${name}</b></span><div class="pbar"><i style="width:${p.sc / 60 * 100}%"></i></div><span><b>${p.sc}</b>/60 ${p.sc >= 19 ? '<span class="tag ok">≥19</span>' : '<span class="tag warn">&lt;19</span>'}</span></div>`;
+      partHTML = `<h3>估算得分</h3>${row('言語知識', lk)}${row('読解', rd)}
+        <p class="muted sm">按正确率线性折算（官方用等化计分，这里只是参考）。两科合计 ${lk.sc + rd.sc}/120；要达到总分 100，聴解还需要约 ${Math.max(19, 100 - lk.sc - rd.sc)} 分。${exam.timeUp ? '<br>⚠ 这次超时了，考场上超时的部分不计分。' : ''}</p>`;
+    }
     const box = document.createElement('div'); box.className = 'card result';
     box.innerHTML = `<div class="result-h"><div><div class="muted">${esc(exam.label)}</div><div class="stat">${correct}<small> / ${total}</small></div></div><div class="ring" style="--p:${correct / total}"><span>${pct(correct / total)}</span></div></div>
+      ${partHTML}
       ${Object.entries(per).map(([k, v]) => `<div class="secrow"><span class="jp">${k}</span><div class="pbar"><i style="width:${v[0] / v[1] * 100}%"></i></div><span>${v[0]}/${v[1]}</span></div>`).join('')}
       <p class="muted">用时 ${Math.floor((Date.now() - examStart) / 60000)} 分钟。错题已加入「错题追踪」，连续答对 ${E.MASTER_STREAK} 次才算真正掌握。</p>
       <div class="row"><button class="btn" id="toPaper">回看试卷和解析</button>${wrongN ? `<button class="btn ghost" id="rtNow">重做 ${wrongN} 道错题</button>` : ''}</div>`;

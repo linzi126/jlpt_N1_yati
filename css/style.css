@@ -266,3 +266,13 @@ tr.cheat-bad td { background: var(--accent-soft); }
 .vlist { display: grid; gap: 2px; }
 .vrow { display: grid; grid-template-columns: 14px minmax(70px, auto) minmax(70px, auto) 1fr; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 @media (max-width: 640px) { .vrow { grid-template-columns: 14px auto 1fr; } .vrow > span:last-child { grid-column: 2 / -1; color: var(--muted); font-size: 13px; } }
+/* 12 月预测 / 押题卷 */
+.fc-head { border: 2px solid var(--accent); }
+.fc p { margin: 6px 0 10px; font-size: 14.5px; }
+.fc-c { font-size: 13.5px; margin-top: 8px; line-height: 1.8; }
+.fc-c > span:first-child { display: inline-block; margin-right: 6px; }
+.compo-row { display: grid; grid-template-columns: 110px 1fr 50px; gap: 10px; align-items: center; padding: 6px 0; font-size: 14px; }
+.compo-row b { text-align: right; }
+.compo-ex { grid-column: 1 / -1; margin-top: -4px; }
+.paper-card { border: 2px solid var(--accent); }
+#timer.late { color: var(--accent); font-weight: 700; }
