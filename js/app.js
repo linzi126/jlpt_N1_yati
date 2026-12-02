@@ -982,7 +982,7 @@ JSON 格式：
     $('#rbody').innerHTML = `
     <div class="card">
       <h2>错题追踪</h2>
-      <p class="muted">每道错题都有<b>错因、出题意图、解题步骤、逐项分析</b>。看完分析后重做，<b>连续答对 ${E.MASTER_STREAK} 次</b>才算真正掌握。</p>
+      <p class="muted">展开完整分析查看答案与选项解析。看完分析后重做，<b>连续答对 ${E.MASTER_STREAK} 次</b>才算真正掌握。</p>
       ${masteryBar(tc)}
       <div class="seg">${Object.entries(STATE).map(([k, s]) => `<button data-tf="${k}" class="${trackF === k ? 'on' : ''}"><span class="dot st-${s[1]}"></span>${s[0]} ${tc[k]}</button>`).join('')}</div>
       ${secs.length > 1 ? `<div class="chips filt">${['', ...secs].map(s => `<span class="clk ${trackSec === s ? 'on' : ''}" data-ts="${s}">${s ? SECNAME[s] : '全部题型'}</span>`).join('')}</div>` : ''}
@@ -995,7 +995,7 @@ JSON 格式：
         <div class="row between"><span><span class="tag">${SECNAME[A.sec] || ''}</span>${A.err ? ` <span class="tag warn">${esc(A.err.tag)}</span>` : ''}</span><span><span class="pill st-${STATE[trackF][1]}">${STATE[trackF][0]}</span></span></div>
         ${v.html}
         ${A.err ? `<div class="tq-err"><b>错因：</b>${pick ? `你选了「<span class="jp">${esc(pick)}</span>」—— ` : ''}${esc(A.err.text)}</div>` : ''}
-        <details class="xp"><summary>完整分析：出题意图 · 解题步骤 · 逐项分析</summary>${analysisHTML(A)}</details>
+        <details class="xp"><summary>完整分析：答案与选项解析</summary>${analysisHTML(A)}</details>
         <div class="row tq-act"><span class="muted sm">${s ? `作答 ${s.n} 次 · 对 ${s.ok} · 连对 ${s.streak}` : `错 ${wrong[k] || 0} 次`}${trackF === 'done' ? ` · ${fixed[k]} 掌握` : ''}</span>
           <span><button class="btn ghost sm" data-redo="${k}">重做这题</button>${A.sec !== 'listen' ? ` <button class="btn ghost sm" data-sim="${k}">同考点新题</button>` : ''}</span></div>
       </div>`; }).join('') : `<div class="card"><p class="muted">${trackF === 'retest' ? '没有待重测的题。' : trackF === 'firm' ? '没有巩固中的题。' : '还没有攻克的错题，去重测吧。'}</p></div>`}`;
@@ -1119,7 +1119,7 @@ ${lines || '无'}
 【新题 JSON 格式】
 ${aiPrompt().split('JSON 格式：')[1]}`;
   }
-  /* ================= 错题分析：出题意图 · 解题步骤 · 逐项分析 · 错因 ================= */
+  /* ================= 错题分析：逐项解析与错因 ================= */
   /* 读音陷阱分类：把错误读音和正确读音比较 */
   function kanaTrap(ans, o) {
     const V = 'かがきぎくぐけげこごさざしじすずせぜそぞただちぢつづてでとどはばひびふぶへべほぼぱば', dv = {};
@@ -1134,76 +1134,31 @@ ${aiPrompt().split('JSON 格式：')[1]}`;
     if (o.replace(/[ゃゅょ]/g, m => ({ ゃ: 'や', ゅ: 'ゆ', ょ: 'よ' })[m]) === ans.replace(/[ゃゅょ]/g, m => ({ ゃ: 'や', ゅ: 'ゆ', ょ: 'よ' })[m])) return ['拗音陷阱', '大小写的「ゃゅょ」搞混了。'];
     return ['读音混淆', '这是另一种读法（或别的词的读音）。'];
   }
-  /* 空格前的形式提示（帮助判断接续） */
-  function blankClue(s) {
-    const i = s.search(/（\s*）/); if (i <= 0) return '';
-    const before = s.slice(Math.max(0, i - 6), i), c = before.slice(-1);
-    let t = '';
-    if (/[一-鿿゠-ヿ]/.test(c)) t = '名词（或汉字词）';
-    else if (c === 'の') t = '名词＋の';
-    else if (/ない$/.test(before)) t = 'ない形';
-    else if (/[たっだ]$/.test(before) && c !== 'て') t = 'た形';
-    else if (c === 'て' || c === 'で') t = 'て形';
-    else if (c === 'ば') t = '假定形（～ば）';
-    else if (/[うくぐすつぬぶむる]/.test(c)) t = '动词辞书形';
-    else if (c === 'い') t = '形容词 或 动词ます形';
-    else if (c === 'に') t = '名词＋に／动词ます形＋に';
-    else if (/[らりれろ]/.test(c)) t = '动词词干（ます形等）';
-    return t ? `空格前是「…${before}」，接续是 <b>${t}</b>。先用接续排除不合语法的选项。` : '';
-  }
-  function readType(q, kind) {
-    if (kind === '情報検索') return 'info';
-    if (/AとB/.test(q)) return 'compare';
-    if (/なぜ|理由/.test(q)) return 'why';
-    if (/[①-⑩]/.test(q)) return 'under';
-    if (/最も言いたい|主張|考えに合う|考えに最も近い|筆者の考え/.test(q)) return 'main';
-    return 'detail';
-  }
-  const READ_INTENT = {
-    under: ['下划线题', '考能不能在原文里找到下划线的具体所指或含义。干扰项大多是“原文里有，但位置不对”（张冠李戴）。', ['先看下划线所在句，再往前读 1–2 句', '指示词（これ・その・そうした）要找它指代的内容', '把候选答案代回下划线，看意思是否通顺']],
-    why: ['理由题', '考因果关系。答案通常在「から・ため・のは～からだ」附近，干扰项常把结果当成原因，或者拿原文没说的常识当理由。', ['在原文里找到问题对应的那一句', '找表示原因的「から・ため・ので」', '确认选项说的是“原因”，而不是“结果”']],
-    main: ['主旨题', '考作者的最终主张。干扰项多是“过度推论”“过度否定”“只说了一半”，或者把作者让步承认的部分当成主张。', ['先读最后一段，找「のではないだろうか・べきだ・こそ」', '「もちろん～が」「確かに～。しかし」：转折之后才是主张', '划掉有“绝对化、过度否定”的选项']],
-    compare: ['统合比较题', '考两篇文章的异同。“共同点”必须两篇都提到；“各自主张”看每篇的最后一句。', ['确认问的是共同点还是不同点', '每个选项分别去 A、B 里核对，打 ○ ×', '主张题对照两篇最后一句']],
-    info: ['信息检索题', '考按条件逐条核对。陷阱几乎都在例外条款里（「・」「※」「ただし」「なお」）。', ['先把问题里的条件圈出来（年龄、住址、日期、费用、携带物）', '在资料里逐条核对', '最后专门看一遍例外条款']],
-    detail: ['细节题', '考细节是否与原文一致。干扰项多是“原文没说”或“与原文相反”。', ['在原文里找到对应的段落', '逐个选项和原文对照', '常识上对、但原文没写的选项不能选']],
-  };
   function analyze(key, pick) {
     const base = key.split('#')[0], sec = base.split(':')[0], sub = key.split('#')[1], q = E.findByKey(base);
     if (!q) return null;
     const sq = sub != null && q.qs ? q.qs[+sub] : q;
     const orig = sec === 'order' ? q.p : sq.o, ans = sec === 'order' ? q.p[q.star] : sq.o[sq.a];
     const g = sq.g && GMAP[sq.g], d = g ? ((window.GDETAIL || {})[g.id] || {}) : {};
-    const A = { sec, intent: '', steps: [], opts: [], g, d, basis: sq.tip || sq.exp || '' };
+    const A = { sec, opts: [], g, d, basis: sq.tip || sq.exp || '' };
     const opt = (t, note, tag) => A.opts.push({ t, note, tag: tag || '', ans: t === ans, pick: t === pick });
     if (sec === 'kanji') {
       const w = (q.s.match(/【(.+?)】/) || [])[1];
-      A.intent = `考「${w}」的读音。出题者把正确读音做了浊音、长音、促音的变化来设陷阱，看你是不是真的记准了。`;
-      A.steps = ['先排除明显不存在的读音', '比较剩下几个选项在浊音、长音、促音上的差别', `回忆这个词的固定读法：${w} ＝ ${ans}`];
       orig.forEach(o => { if (o === ans) opt(o, `正确读音：${w}（${ans}）。`); else { const [t, n] = kanaTrap(ans, o); opt(o, n, t); } });
     } else if (sec === 'para') {
-      const w = (q.s.match(/【(.+?)】/) || [])[1], v = VL().find(x => x.w === w);
-      A.intent = `考「${w}」的近义说法（言い換え）。正确选项通常是更常用、能直接替换的说法。`;
-      A.steps = [`先确定「${w}」的意思${v ? `：${v.m}` : ''}`, '找意思最接近、能直接放进原句的选项', '代回原句确认通顺'];
+      const w = (q.s.match(/【(.+?)】/) || [])[1];
       orig.forEach(o => o === ans ? opt(o, `「${w}」≈「${ans}」，代入原句意思不变。`) : opt(o, `意思和「${w}」不同，代入后句子意思变了。`, '近义辨析'));
     } else if (sec === 'context') {
-      A.intent = '考词语和上下文的搭配。四个选项意思可能都差不多，但只有一个能和句子里的关键词自然搭配。';
-      A.steps = ['找空格前后和它搭配的关键词', '把四个选项逐个代入', '选固定搭配或者最自然的说法'];
-      orig.forEach(o => { const v = VL().find(x => x.w === o); o === ans ? opt(o, `代入：「${q.s.replace(/（\s*）/, '【' + ans + '】')}」，搭配自然。`) : opt(o, `「${o}」${v ? `（${v.m}）` : ''}放进句子后搭配不自然。`, '搭配不熟'); });
+      orig.forEach(o => {
+        const v = VL().find(x => x.w === o);
+        opt(o, o === ans ? `代入：${q.s.replace(/（\s*）/, '【' + ans + '】')}` : '');
+        if (v) A.opts[A.opts.length - 1].meaning = v.m;
+      });
     } else if (sec === 'usage') {
       const W = (window.WHY_USAGE || {})[q.w] || [];
-      A.intent = `考「${q.w}」的正确用法。错误的句子多是“意思像，但搭配不对”，或者和形近词、同音词混淆。`;
-      A.steps = [`先确定「${q.w}」的意思和词性`, '看每句里它和前后词的搭配是否成立', '把错误句里的它换成别的词，判断原句应该用哪个词'];
       orig.forEach((o, i) => o === ans ? opt(o, '用法正确。') : opt(o, W[i] || '搭配或语义不对。', /形近|同音/.test(W[i] || '') ? '形近词混淆' : '用法搭配'));
     } else if (sec === 'grammar' || sec === 'passage') {
       const C = window.CONN || {}, isConn = sec === 'passage' && orig.some(o => C[o]);
-      if (isConn) {
-        A.intent = '考文章前后的逻辑关系。先判断空格前后是什么关系（逆接、因果、换言、补充、对比），再选对应的接续词。';
-        A.steps = ['读空格前后各一句', '判断两句的关系：相反？因果？换个说法？补充？对比？', `选表示这种关系的词：「${ans}」＝${C[ans] || ''}`];
-      } else {
-        A.intent = g ? `考「${g.pattern}」（${g.meaning}）。干扰项是接续相似、意思不同的句型，要靠前后文的意思来区分。` : (sec === 'passage' ? '考文章的句末表达：要看作者在这里的立场和语气。' : '考句型和语气的判断。');
-        const clue = sec === 'grammar' ? blankClue(q.s) : '';
-        A.steps = [clue || '先看空格前的形式，用接续排除不合语法的选项', g ? `看前后文的意思关系：这里需要“${g.meaning}”的意思` : '看前后文的意思关系和说话人的语气', d.jx ? `核对接续：${d.jx}` : '', sec === 'grammar' ? `代入确认：「${q.s.replace(/（\s*）/, '【' + ans + '】')}」` : `代入确认：「${ans}」`].filter(Boolean);
-      }
       orig.forEach(o => {
         const pg = optMeaning(o);
         if (o === ans) opt(o, isConn ? `${C[o]}，和前后文的关系一致。` : g ? `「${g.pattern}」：${g.meaning}，放进句子意思通顺。` : '放进句子语法和意思都通顺。');
@@ -1213,17 +1168,12 @@ ${aiPrompt().split('JSON 格式：')[1]}`;
         else opt(o, `「${o}」放进句子后，语法或意思不通。`, g && (g.id === 'keigo' || g.id === 'jujyu') ? '敬语・授受方向错' : '形式不熟');
       });
     } else if (sec === 'order') {
-      A.intent = '考句子结构：能不能找出固定的语法块，并按日语语序把句子排完整。' + (g ? `关键语法块是「${g.pattern}」。` : '');
-      A.steps = ['先找能连在一起的块（助词＋动词、固定句型）', `排出完整句子：「${q.b}${q.p.join('')}${q.f}」`, `★ 在第 ${q.star + 1} 格，对应「${ans}」`];
+      A.basis = `完整句子：「${q.b}${q.p.join('')}${q.f}」${A.basis ? '。' + A.basis : ''}`;
       orig.forEach((o, i) => o === ans ? opt(o, `在第 ${i + 1} 格，正好是★的位置。`) : opt(o, `在第 ${i + 1} 格，不在★的位置。`, '语序判断错'));
     } else if (sec === 'reading' || sec === 'longread') {
-      const t = readType(sq.q || '', q.kind), RI = READ_INTENT[t], W = (window.WHY_READ || {})[ans] || [];
-      A.intent = `【${RI[0]}】${RI[1]}`;
-      A.steps = RI[2];
+      const W = (window.WHY_READ || {})[ans] || [];
       orig.forEach((o, i) => { if (o === ans) opt(o, '与原文一致。'); else { const n = W[i] || '与原文不符。', m = n.match(/【(.+?)】/); opt(o, n.replace(/【.+?】/, '').trim() || '与原文不符。', m ? m[1] : '与原文不符'); } });
     } else if (sec === 'listen') {
-      A.intent = '考能不能听懂说话人的意图（请求、抱怨、客套、反语），再选出自然的回应。干扰项常常重复原句里的词，但意思对不上。';
-      A.steps = ['先判断说话人想干什么：请求？道歉？抱怨？夸奖？', '注意惯用表达的真实意思（例如「大目に見る」「荷が重い」）', '选能接上这个意图的回答'];
       orig.forEach(o => o === ans ? opt(o, sq.tip || '回应了说话人的意图。') : opt(o, '和说话人的意图对不上（常见的是重复了原句里的词，但意思不对）。', '没听出意图'));
     }
     const details = Array.isArray(sq.analysis) && sq.analysis.length === orig.length &&
@@ -1235,8 +1185,6 @@ ${aiPrompt().split('JSON 格式：')[1]}`;
         option.usage = typeof sq.analysis[index].usage === 'string' ? sq.analysis[index].usage : '';
         option.note = sq.analysis[index].reason;
       });
-      const correct = A.opts.find(option => option.ans);
-      if (correct) A.steps = [correct.note];
     }
     A.incomplete = !details || A.opts.some(option => !option.usage);
     A.key = key;
@@ -1271,18 +1219,15 @@ ${aiPrompt().split('JSON 格式：')[1]}`;
   function analysisHTML(A) {
     if (!A) return '<p class="muted">找不到这道题的数据。</p>';
     return `<div class="an">
-      ${A.err ? `<div class="an-err"><span class="pill st-critical">${esc(A.err.tag)}</span> ${A.err.text}</div>` : ''}
-      <div class="an-sec"><h4>① 出题意图</h4><p>${esc(A.intent)}</p></div>
-      <div class="an-sec"><h4>② 怎样得出正确答案</h4><ol>${A.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>
-      <div class="an-sec"><h4>③ 逐项分析</h4>${A.opts.map(o => `<div class="an-opt ${o.ans ? 'ok' : 'ng'} ${o.pick ? 'mine' : ''}">
+      ${A.basis ? `<div class="an-sec"><h4>答案依据</h4><p>${esc(A.basis)}</p></div>` : ''}
+      <div class="an-sec"><h4>答案与选项解析</h4>${A.opts.map(o => `<div class="an-opt ${o.ans ? 'ok' : 'ng'} ${o.pick ? 'mine' : ''}">
         <div class="an-o"><b>${o.ans ? '✔' : '✘'}</b> <span class="jp">${esc(o.t)}</span>${o.pick ? ' <span class="tag warn">你的选择</span>' : ''}${!o.ans && o.tag ? ` <span class="tag">${esc(o.tag)}</span>` : ''}</div>
         <div class="an-n">${o.meaning ? `<div><b>中文意思</b> ${esc(o.meaning)}</div>` : ''}
         ${o.usage ? `<div><b>常见搭配或接续</b> <span class="jp">${esc(o.usage)}</span></div>` : ''}
-        <div>${o.meaning ? `<b>${o.ans ? '为什么选' : '为什么排除'}</b> ` : ''}${esc(o.note)}</div></div></div>`).join('')}</div>
+        ${o.note ? `<div>${o.meaning && o.usage ? `<b>${o.ans ? '为什么选' : '为什么排除'}</b> ` : ''}${esc(o.note)}</div>` : ''}</div></div>`).join('')}</div>
       ${A.incomplete ? '<p class="muted sm">本题部分选项暂缺详细释义、搭配或接续。</p>' : ''}
       <div class="an-sec"><button type="button" class="btn ghost sm" data-copy-analysis="${esc(A.key)}" data-analysis-pick="${esc(A.pick)}">复制 AI 提示词</button></div>
-      ${A.basis ? `<div class="an-sec"><h4>原文依据・补充</h4><p>${esc(A.basis)}</p></div>` : ''}
-      ${A.g ? `<div class="an-sec"><h4>④ 考点讲解</h4><div class="xg"><div><a href="#" class="jp" data-gl="${A.g.id}">${esc(A.g.pattern)}</a> — ${esc(A.g.meaning)}</div>
+      ${A.g ? `<div class="an-sec"><h4>考点讲解</h4><div class="xg"><div><a href="#" class="jp" data-gl="${A.g.id}">${esc(A.g.pattern)}</a> — ${esc(A.g.meaning)}</div>
         ${A.d.jx ? `<div><span class="muted">接续</span> <span class="jp">${esc(A.d.jx)}</span></div>` : ''}${A.d.note ? `<div><span class="muted">要点</span> ${esc(A.d.note)}</div>` : ''}
         ${A.d.pit ? `<div><span class="muted">易错</span> ${esc(A.d.pit)}</div>` : ''}<div><span class="muted">例句</span> <span class="jp">${esc(A.g.example)}</span></div></div></div>` : ''}
     </div>`;
