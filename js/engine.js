@@ -137,6 +137,40 @@
       return Object.assign({}, sec, { qs });
     }).filter(s => s.qs.length);
   };
+  /* 同考点新题：按错题的考点（或题型）从题库里换别的题，不重复这些错题本身，优先没做过的题
+   * 返回 { exam, total, sameG, unseen, short }，short = 找不到新题的错题数（建议让 AI 出类题） */
+  E.buildSimilar = function (keys, qstats) {
+    const cat = {}; E.grammarPool().forEach(g => cat[g.id] = g.cat);
+    const exclude = new Set(keys.map(k => k.split('#')[0]));
+    const used = new Set(), picks = [];
+    let sameG = 0, unseen = 0, short = 0;
+    keys.forEach(k => {
+      const base = k.split('#')[0], sec = base.split(':')[0];
+      if (sec === 'listen' || !E.SECMAP[sec]) return;
+      const q0 = E.findByKey(base); if (!q0) return;
+      const g = (sec === 'passage' || sec === 'longread') ? null : q0.g;
+      const arr = window[E.SECMAP[sec]];
+      const key = q => E.qkey(sec, q), seen = q => qstats[key(q)] && qstats[key(q)].n > 0;
+      const tiers = [
+        q => g && q.g === g && !seen(q),                   // ① 同考点、没做过
+        q => g && q.g === g,                               // ② 同考点、做过但不是这些错题
+        q => g && cat[q.g] && cat[q.g] === cat[g] && !seen(q), // ③ 同类考点、没做过
+        q => !seen(q),                                     // ④ 同题型、没做过
+        () => true,                                        // ⑤ 同题型、其他题
+      ];
+      for (let t = 0; t < tiers.length; t++) {
+        const cand = arr.filter(q => !exclude.has(key(q)) && !used.has(key(q)) && tiers[t](q));
+        if (!cand.length) continue;
+        const q = cand[Math.floor(Math.random() * cand.length)];
+        used.add(key(q)); picks.push(key(q));
+        if (t <= 1) sameG++; if (!seen(q)) unseen++; if (t >= 3 && g) short++;
+        return;
+      }
+      short++;
+    });
+    return { exam: E.buildRetest(picks), total: picks.length, sameG, unseen, short };
+  };
+
   /* 某考点相关的题（例题） */
   E.questionsFor = function (gid) {
     const out = [];

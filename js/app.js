@@ -446,7 +446,7 @@
       });
     });
     saveProgress();
-    const isFull = !exam.only && examMode !== 'retest';
+    const isFull = !exam.only && !['retest', 'similar'].includes(examMode);
     history.push({ t: Date.now(), mode: examMode, label: exam.label, correct, total, per, lk: isFull, sec: Math.round((Date.now() - examStart) / 1000), items });
     E.save('history', history);
     renderExam(true);
@@ -455,11 +455,11 @@
     box.innerHTML = `<div class="result-h"><div><div class="muted">${esc(exam.label)}</div><div class="stat">${correct}<small> / ${total}</small></div></div><div class="ring" style="--p:${correct / total}"><span>${pct(correct / total)}</span></div></div>
       ${Object.entries(per).map(([k, v]) => `<div class="secrow"><span class="jp">${k}</span><div class="pbar"><i style="width:${v[0] / v[1] * 100}%"></i></div><span>${v[0]}/${v[1]}</span></div>`).join('')}
       <p class="muted">用时 ${Math.floor((Date.now() - examStart) / 60000)} 分钟。错题已加入「错题追踪」，连续答对 ${E.MASTER_STREAK} 次才算真正掌握。</p>
-      <div class="row">${wrongN ? `<button class="btn" id="rtNow">马上重测这 ${wrongN} 道错题</button>` : ''}<button class="btn ghost" id="toStats">看成绩分析</button></div>`;
+      <div class="row"><button class="btn" id="toPaper">回看试卷和解析</button>${wrongN ? `<button class="btn ghost" id="rtNow">重做 ${wrongN} 道错题</button>` : ''}</div>`;
     $('#tab-exam').prepend(box); window.scrollTo(0, 0);
     const wk = items.filter(x => !x.ok).map(x => x.k);
     if (wrongN) $('#rtNow').onclick = () => startRetest(wk, '重测：' + exam.label);
-    $('#toStats').onclick = () => { exam = null; show('review:stats'); };
+    $('#toPaper').onclick = () => { exam = null; openHistory(history.length - 1); };
   }
   function startRetest(keys, label) {
     const paperKeys = keys.filter(k => !k.startsWith('listen:')), listenKeys = keys.filter(k => k.startsWith('listen:'));
@@ -659,9 +659,9 @@ JSON 格式：
   /* ================= 复习 ================= */
   let rSub = 'today', rState = null, trackF = 'retest';
   function renderReview() {
-    $('#tab-review').innerHTML = subtabs(rSub, [['today', '今日复习'], ['track', '错题追踪'], ['stats', '成绩分析'], ['cheat', '考前速查表']]) + '<div id="rbody"></div>';
-    bindSub('#tab-review', s => { rSub = s; rState = null; renderReview(); });
-    ({ today: rToday, track: rTrack, stats: rStats, cheat: rCheat, wrong: rTrack })[rSub]();
+    $('#tab-review').innerHTML = subtabs(rSub, [['today', '今日复习'], ['papers', '历次试卷'], ['track', '错题追踪'], ['stats', '成绩分析'], ['cheat', '速查表']]) + '<div id="rbody"></div>';
+    bindSub('#tab-review', s => { rSub = s; rState = null; paperIdx = null; renderReview(); });
+    ({ today: rToday, papers: rPapers, track: rTrack, stats: rStats, cheat: rCheat, wrong: rTrack })[rSub]();
   }
   function cardFront(k) {
     if (k.startsWith('g:')) { const g = GMAP[k.slice(2)]; return g ? `<div class="jp big">${esc(g.pattern)}</div><div class="muted">这个句型是什么意思？</div>` : ''; }
@@ -788,7 +788,7 @@ JSON 格式：
       <div class="row"><button class="btn ghost sm" id="saveNote">保存分析</button></div>
       ${notes.length ? notes.slice().reverse().map((n, i) => `<details class="note-item"><summary>${esc(n.d)} 的 AI 分析</summary><div class="pre">${esc(n.t)}</div><button class="btn ghost sm" data-dn="${notes.length - 1 - i}">删除</button></details>`).join('') : ''}
     </div>
-    <div class="card"><h2>历次记录</h2><p class="muted sm">点一条可以查看哪里错了、逐题解析，并重测那次的错题。</p>
+    <div class="card"><h2>历次记录</h2><p class="muted sm">点一条可以回看原题和自己的答案、逐题查看解析，并生成同考点新题。</p>
       ${history.length ? `<div class="hlist">${history.slice().reverse().map((h, ri) => { const i = history.length - 1 - ri; return `<div class="hrow clk" data-h="${i}"><div><b>${esc(h.label || h.mode)}</b><div class="muted sm">${fmtT(h.t)}</div></div><div class="pbar"><i style="width:${h.correct / h.total * 100}%"></i></div><span>${h.correct}/${h.total}</span></div>`; }).join('')}</div>` : '<p class="muted">还没有记录。</p>'}</div>`;
     $$('#rbody [data-hi]').forEach(c => c.onclick = () => openHistory(history.length - hs.length + +c.dataset.hi));
     $$('#rbody [data-h]').forEach(r => r.onclick = () => openHistory(+r.dataset.h));
@@ -843,22 +843,124 @@ ${lines || '无'}
 【新题 JSON 格式】
 ${aiPrompt().split('JSON 格式：')[1]}`;
   }
-  function openHistory(i) {
-    const h = history[i]; if (!h) return;
-    const items = h.items || [], wrongItems = items.filter(x => !x.ok);
-    openSheet(`
-      <div class="sheet-h"><div><b>${esc(h.label || h.mode)}</b><div class="muted sm">${new Date(h.t).toLocaleString('zh-CN')}</div></div><button class="x" data-close>✕</button></div>
-      <div class="result-h"><div class="stat">${h.correct}<small> / ${h.total}</small></div><div class="ring" style="--p:${h.correct / h.total}"><span>${pct(h.correct / h.total)}</span></div></div>
+  /* ---- 历次试卷：原题回看 + 我的答案 + 点开解析 + 同考点新题 ---- */
+  let paperIdx = null, paperFilter = 'wrong';
+  function openHistory(i) { closeSheet(); paperIdx = i; paperFilter = 'wrong'; rSub = 'papers'; show('review'); }
+
+  /* 选项文字 → 对应的文法考点（用来解释“你选的这个是什么意思”） */
+  function optMeaning(text) {
+    if (!text) return null;
+    const t = text.replace(/[（）()\s]/g, '');
+    let best = null;
+    E.grammarPool().forEach(g => g.pattern.replace(/（.*?）/g, '').split(/[\/／]/).forEach(p => {
+      const core = p.replace(/^～|～$/g, '').replace(/～/g, '').trim();
+      if (core.length >= 2 && (t === core || t.startsWith(core) || core.startsWith(t) && t.length >= 2)) { if (!best || core.length > best.len) best = { g, len: core.length }; }
+    }));
+    return best && best.g;
+  }
+  /* 原题（选项按题库顺序显示，标出我的选择） */
+  function qView(key, pick, n) {
+    const base = key.split('#')[0], sec = base.split(':')[0], sub = key.split('#')[1], q = E.findByKey(base);
+    if (!q) return null;
+    let pre = '', stem, opts, ans;
+    if (sec === 'passage' || sec === 'longread') {
+      const sq = q.qs[+sub];
+      pre = `<details class="ptext"><summary>${sec === 'passage' ? '文章の文法' : esc(q.kind) + '「' + esc(q.title || '') + '」'} 原文（点开）</summary><div class="passage jp">${esc(q.text).replace(/\n/g, '<br>')}</div></details>`;
+      stem = sec === 'passage' ? `文章中的（${+sub + 1}）` : esc(sq.q); opts = sq.o; ans = sq.o[sq.a];
+    } else if (sec === 'reading') { pre = `<details class="ptext"><summary>${esc(q.kind)} 原文（点开）</summary><div class="passage jp">${esc(q.text).replace(/\n/g, '<br>')}</div></details>`; stem = esc(q.q); opts = q.o; ans = q.o[q.a]; }
+    else if (sec === 'order') { stem = `${esc(q.b)} ＿＿ ＿＿ ★ ＿＿ ${esc(q.f)}`; opts = q.p; ans = q.p[q.star]; }
+    else if (sec === 'usage') { stem = `「<b>${esc(q.w)}</b>」的用法最恰当的是：`; opts = q.o; ans = q.o[q.a]; }
+    else if (sec === 'listen') { stem = `🎧 ${esc(q.say)} ${(window.LISTEN_AUDIO || {})[key] ? `<button class="btn ghost sm" data-play="${key}">▶ 再听一遍</button>` : ''}`; opts = q.o; ans = q.o[q.a]; }
+    else { stem = ul(q.s).replace('（　）', '<span class="blank">（　）</span>'); opts = q.o; ans = q.o[q.a]; }
+    const ok = pick === ans;
+    return { sec, q, ok, ans, html: `${pre}<div class="stem">${n}. ${stem}</div>
+      <div class="opts ${['usage', 'reading', 'longread', 'listen'].includes(sec) ? 'col' : ''} pv">${opts.map((o, j) => `<div class="po ${o === pick ? (ok ? 'right' : 'bad') : ''} ${o === ans ? 'ans' : ''}">${j + 1}. ${esc(o)}${o === pick ? `<span class="mine">${ok ? '✔ 我的答案' : '✘ 我的答案'}</span>` : ''}</div>`).join('')}</div>` };
+  }
+  /* 解析与讲解 */
+  function explainKey(key, pick) {
+    const base = key.split('#')[0], sec = base.split(':')[0], sub = key.split('#')[1], q = E.findByKey(base);
+    const sq = (sec === 'passage' || sec === 'longread') ? q.qs[+sub] : q;
+    const ans = sec === 'order' ? q.p[q.star] : sq.o[sq.a];
+    const out = [`<div class="xa">正确答案：<b class="jp">${esc(ans)}</b></div>`];
+    if (pick && pick !== ans) out.push(`<div>你的答案：<span class="jp bad-t">${esc(pick)}</span></div>`); else if (!pick) out.push('<div class="muted">你没有作答。考场上一定要猜一个答案。</div>');
+    if (sec === 'order') out.push(`<div>完整句子：<span class="jp">${esc(q.b + q.p.join('') + q.f)}</span>（★ 是第 ${q.star + 1} 格）</div>`);
+    if (sec === 'kanji') out.push(`<div>「${esc((q.s.match(/【(.+?)】/) || [])[1])}」读作 <b class="jp">${esc(ans)}</b>。漢字読み注意长音、促音、浊音。</div>`);
+    if (sec === 'para') out.push(`<div>「${esc((q.s.match(/【(.+?)】/) || [])[1])}」≈「${esc(ans)}」。</div>`);
+    if (sec === 'usage') out.push(`<div>其他三句都是搭配或语义不对。用法题先看词性和搭配。</div>`);
+    if (sec === 'context') out.push(`<div>把选项分别代入句子，看搭配是否自然：「${esc(q.s.replace('（　）', ans))}」</div>`);
+    const g = sq.g && GMAP[sq.g];
+    if (['grammar', 'passage', 'order'].includes(sec) && pick && pick !== ans) {
+      const pg = optMeaning(pick);
+      if (pg && (!g || pg.id !== g.id)) out.push(`<div>你选的「${esc(pick)}」是 <a href="#" class="jp" data-gl="${pg.id}">${esc(pg.pattern)}</a>，意思是“${esc(pg.meaning)}”，放在这里不合适。</div>`);
+    }
+    if (sq.exp) out.push(`<div>${esc(sq.exp)}</div>`);
+    if (sq.tip) out.push(`<div>${esc(sq.tip)}</div>`);
+    if (g) {
+      const d = (window.GDETAIL || {})[g.id] || {};
+      out.push(`<div class="xg"><div><b>考点讲解：</b><a href="#" class="jp" data-gl="${g.id}">${esc(g.pattern)}</a> — ${esc(g.meaning)}</div>
+        ${d.jx ? `<div><span class="muted">接续</span> <span class="jp">${esc(d.jx)}</span></div>` : ''}
+        ${d.note ? `<div><span class="muted">要点</span> ${esc(d.note)}</div>` : ''}
+        ${d.pit ? `<div><span class="muted">易错</span> ${esc(d.pit)}</div>` : ''}
+        <div><span class="muted">例句</span> <span class="jp">${esc(g.example)}</span></div></div>`);
+    }
+    return out.join('');
+  }
+  function similarPrompt(items) {
+    const lines = items.map((x, i) => {
+      const base = x.k.split('#')[0], sec = base.split(':')[0], sub = x.k.split('#')[1], q = E.findByKey(base); if (!q) return '';
+      const sq = (sec === 'passage' || sec === 'longread') ? q.qs[+sub] : q;
+      const g = sq.g && GMAP[sq.g];
+      const stem = sec === 'order' ? q.b + '＿＿★＿＿' + q.f : sec === 'usage' ? '用法：' + q.w : sec === 'listen' ? '（听解）' + q.say : (sq.s || sq.q || q.text.slice(0, 40) + '…');
+      return `${i + 1}. [${SECNAME[sec]}] ${stem}　正确：${sec === 'order' ? q.p[q.star] : sq.o[sq.a]}　我选：${x.p || '未作答'}${g ? '　考点：' + g.pattern : ''}`;
+    }).filter(Boolean).join('\n');
+    return `我在准备 2026 年 12 月 JLPT N1。下面是我做错的题。请针对每道题的同一个考点，各出 2 道新的原创题：句子和场景要换掉，不能和原题相同，难度和真题一致，干扰项要包含我选错的那种混淆。只输出 JSON，不要任何解释。
+
+【我的错题】
+${lines}
+
+【JSON 格式】${aiPrompt().split('JSON 格式：')[1]}`;
+  }
+  function rPapers() {
+    if (paperIdx != null && history[paperIdx]) return rPaper(paperIdx);
+    const fmtT = t => new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    $('#rbody').innerHTML = `<div class="card"><h2>历次试卷（${history.length}）</h2><p class="muted sm">点开任何一次，可以回看原题和自己选的答案，逐题查看解析，并按错题的考点生成新题。</p>
+      ${history.length ? `<div class="hlist">${history.slice().reverse().map((h, ri) => { const i = history.length - 1 - ri, w = (h.items || []).filter(x => !x.ok).length; return `<div class="hrow clk" data-h="${i}"><div><b>${esc(h.label || h.mode)}</b><div class="muted sm">${fmtT(h.t)}${h.items ? ` · 错 ${w} 题` : ' · 旧记录'}</div></div><div class="pbar"><i style="width:${h.correct / h.total * 100}%"></i></div><span>${h.correct}/${h.total}</span></div>`; }).join('')}</div>` : '<p class="muted">还没有做题记录。去「练习」做一套吧。</p>'}</div>`;
+    $$('#rbody [data-h]').forEach(r => r.onclick = () => { paperIdx = +r.dataset.h; paperFilter = 'wrong'; rPaper(paperIdx); window.scrollTo(0, 0); });
+  }
+  function rPaper(i) {
+    const h = history[i], items = h.items || [], wrongItems = items.filter(x => !x.ok);
+    const list = (paperFilter === 'wrong' ? wrongItems : items);
+    const sim = wrongItems.length ? E.buildSimilar(wrongItems.map(x => x.k), qstats) : null;
+    let n = 0;
+    $('#rbody').innerHTML = `
+    <div class="backbar"><a href="#" id="pBack">‹ 历次试卷</a></div>
+    <div class="card">
+      <div class="result-h"><div><b>${esc(h.label || h.mode)}</b><div class="muted sm">${new Date(h.t).toLocaleString('zh-CN')}</div><div class="stat">${h.correct}<small> / ${h.total}</small></div></div><div class="ring" style="--p:${h.correct / h.total}"><span>${pct(h.correct / h.total)}</span></div></div>
       ${h.per ? Object.entries(h.per).map(([k, v]) => `<div class="secrow"><span class="jp">${k}</span><div class="pbar"><i style="width:${v[0] / v[1] * 100}%"></i></div><span>${v[0]}/${v[1]}</span></div>`).join('') : ''}
-      ${items.length ? `<div class="row" style="margin:12px 0">${wrongItems.length ? `<button class="btn" id="hRetest">重测这次的 ${wrongItems.length} 道错题</button>` : '<span class="tag ok">全对 🎉</span>'}</div>
-        <h3>错题与解析（${wrongItems.length}）</h3>
-        ${wrongItems.map(x => { const k = 'w:' + x.k; if (!cardFront(k)) return ''; const st = E.trackState(qstats, x.k), s = fixed[x.k] ? 'done' : st;
-          return `<div class="q"><div class="row between"><span class="muted sm">${SECNAME[x.k.split(':')[0]] || ''}</span><span class="pill st-${STATE[s][1]}">${STATE[s][0]}</span></div><div class="stem">${cardFront(k)}</div>
-            <div class="exp">你的答案：<span class="jp bad-t">${esc(x.p || '未作答')}</span><br>${cardBack(k)}</div></div>`; }).join('')}
-        ${items.length - wrongItems.length ? `<details><summary class="muted">答对的题（${items.length - wrongItems.length}）</summary>${items.filter(x => x.ok).map(x => cardFront('w:' + x.k) ? `<div class="q"><div class="stem">${cardFront('w:' + x.k)}</div><div class="exp">${cardBack('w:' + x.k)}</div></div>` : '').join('')}</details>` : ''}`
-        : '<p class="muted">这是旧版本的记录，没有保存逐题明细。从这个版本开始，每次做题都会保存。</p>'}
-      <div class="row sticky-b"><button class="btn ghost" data-close>关闭</button></div>`);
-    const b = $('#hRetest'); if (b) b.onclick = () => { closeSheet(); startRetest(wrongItems.map(x => x.k), '重测：' + (h.label || '')); };
+    </div>
+    ${items.length ? `
+    <div class="card actions">
+      <h2>接下来怎么练</h2>
+      ${wrongItems.length ? `
+      <button class="act-btn primary" id="pSimilar" ${sim && sim.total ? '' : 'disabled'}><b>生成同考点新题 ${sim ? sim.total : 0} 道</b><span>${sim && sim.total ? `换题不换考点，不重复这些错题；其中 ${sim.unseen} 道是没做过的新题${sim.short ? `，有 ${sim.short} 道题库里找不到同考点新题` : ''}` : '题库里没有可替换的新题，请用下面的 AI 出类题'}</span></button>
+      <button class="act-btn" id="pAI"><b>复制给 AI 出类题</b><span>把错题和考点发给电脑上的 AI，每个考点出 2 道全新的题，再导入手机</span></button>
+      <button class="act-btn" id="pRetest"><b>重做原错题 ${wrongItems.length} 道</b><span>检验是否真的掌握（连对 ${E.MASTER_STREAK} 次才算掌握）</span></button>` : '<p><span class="tag ok">这次全对 🎉</span></p>'}
+    </div>
+    <div class="seg"><button data-pf="wrong" class="${paperFilter === 'wrong' ? 'on' : ''}">只看错题 ${wrongItems.length}</button><button data-pf="all" class="${paperFilter === 'all' ? 'on' : ''}">整卷 ${items.length}</button></div>
+    <p class="muted sm center">先自己想一想正确答案是哪个，再点「查看答案与解析」。</p>
+    ${list.map(x => { n++; const v = qView(x.k, x.p, n); if (!v) return ''; const st = fixed[x.k] ? 'done' : E.trackState(qstats, x.k);
+      return `<div class="card q pq ${v.ok ? 'is-ok' : 'is-bad'}">
+        <div class="row between"><span class="tag">${SECNAME[v.sec] || ''}</span>${v.ok ? '<span class="tag ok">✔ 答对</span>' : `<span class="pill st-${STATE[st][1]}">${STATE[st][0]}</span>`}</div>
+        ${v.html}
+        <details class="xp"><summary>查看答案与解析</summary><div class="xbody">${explainKey(x.k, x.p)}</div></details>
+      </div>`; }).join('')}` : '<div class="card"><p class="muted">这是旧版本的记录，没有保存逐题明细。从 v3 开始，每次做题都会保存，可以回看原题。</p></div>'}`;
+    $('#pBack').onclick = e => { e.preventDefault(); paperIdx = null; rPapers(); window.scrollTo(0, 0); };
+    $$('#rbody [data-pf]').forEach(b => b.onclick = () => { paperFilter = b.dataset.pf; rPaper(i); });
+    $$('#rbody .xp').forEach(d => d.ontoggle = () => { if (d.open) d.closest('.pq').classList.add('reveal'); });
+    $$('#rbody [data-play]').forEach(b => b.onclick = () => { const m = (window.LISTEN_AUDIO || {})[b.dataset.play]; if (m) Player.file(m.f, 1, () => {}); });
+    const ps = $('#pSimilar'); if (ps) ps.onclick = () => startExam('similar', null, '同考点新题：' + (h.label || ''), sim.exam);
+    const pa = $('#pAI'); if (pa) pa.onclick = () => copyText(similarPrompt(wrongItems), '已复制。粘贴到电脑上的 AI，把生成的 JSON 导入「练习 → AI 题包」。');
+    const pr = $('#pRetest'); if (pr) pr.onclick = () => startRetest(wrongItems.map(x => x.k), '重做错题：' + (h.label || ''));
   }
 
   function cheatHTML() {
@@ -897,10 +999,43 @@ ${aiPrompt().split('JSON 格式：')[1]}`;
       <h3>时间分配（言語知識・読解 110 分钟）</h3><table class="cheat"><tbody>${ST.time.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>
       ${window.EXAM_DAY.map(([h, items]) => `<h3>${esc(h)}</h3><ul>${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')}`;
   }
+  /* 题目数量与分值：题数取近年常见值；每题分值官方不公布，这里按“满分 60 ÷ 题数”平均折算 */
+  const SCORE_PLAN = [
+    { sub: '言語知識（文字・語彙・文法）', time: '与読解共 110 分钟', parts: [['問題1', '漢字読み', 6], ['問題2', '文脈規定', 7], ['問題3', '言い換え類義', 6], ['問題4', '用法', 6], ['問題5', '文法形式の判断', 10], ['問題6', '文の組み立て', 5], ['問題7', '文章の文法', 4]] },
+    { sub: '読解', time: '与言語知識共 110 分钟', parts: [['問題8', '内容理解（短文）', 4], ['問題9', '内容理解（中文）', 9], ['問題10', '内容理解（長文）', 4], ['問題11', '統合理解', 3], ['問題12', '主張理解（長文）', 4], ['問題13', '情報検索', 2]] },
+    { sub: '聴解', time: '约 55 分钟', parts: [['問題1', '課題理解', 5], ['問題2', 'ポイント理解', 6], ['問題3', '概要理解', 5], ['問題4', '即時応答', 11], ['問題5', '統合理解', 3]] },
+  ];
+  function scoreHTML() {
+    const rows = SCORE_PLAN.map(s => {
+      const n = s.parts.reduce((a, p) => a + p[2], 0), per = 60 / n;
+      const need19 = Math.ceil(19 / per), need100 = Math.ceil(100 / 180 * n);
+      return `<tr class="subhead"><td colspan="4"><b>${esc(s.sub)}</b> <span class="muted sm">${esc(s.time)}</span></td></tr>
+        ${s.parts.map(p => `<tr><td class="jp">${p[0]}</td><td class="jp">${esc(p[1])}</td><td class="num">${p[2]}</td><td class="num">≈${(per * p[2]).toFixed(1)}</td></tr>`).join('')}
+        <tr class="subtotal"><td colspan="2">小计 · 满分 60 · 平均每题 ≈${per.toFixed(1)} 分</td><td class="num">${n}</td><td class="num">60</td></tr>
+        <tr class="need"><td colspan="4">基准分 19 分 ≈ 至少答对 <b>${need19}</b> 题（${pct(need19 / n)}）　·　按合格线平均分配 ≈ 答对 <b>${need100}</b> 题</td></tr>`;
+    }).join('');
+    const total = SCORE_PLAN.reduce((a, s) => a + s.parts.reduce((b, p) => b + p[2], 0), 0);
+    return `<div class="tbl-wrap"><table class="score"><thead><tr><th>大题</th><th>内容</th><th class="num">题数</th><th class="num">约折算分</th></tr></thead><tbody>${rows}
+      <tr class="subtotal"><td colspan="2"><b>全卷合计</b></td><td class="num"><b>约 ${total}</b></td><td class="num"><b>180</b></td></tr></tbody></table></div>`;
+  }
   function gAll() {
     $('#gbody').innerHTML = `
     <div class="card"><h2>考试结构与合格线</h2>
       <div class="tbl-wrap"><table><tbody>${L.structure.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
+    <div class="card"><h2>题目数量与分值</h2>
+      <div class="grid3">
+        <div class="kpi s"><span>满分</span><b>180</b><small>三科各 60</small></div>
+        <div class="kpi s"><span>合格线</span><b>100</b><small>≈ 总正确率 56%</small></div>
+        <div class="kpi s"><span>每科基准分</span><b>19</b><small>任何一科低于 19 都不合格</small></div>
+      </div>
+      ${scoreHTML()}
+      <div class="note sm" style="margin-top:10px"><b>说明：</b>题数用的是近年常见值，每次可能有 ±1–2 题的变化，以当天的试卷为准。官方只公布每科满分（60）、基准分（19）和合格线（100），<b>不公布每道题的分值</b>，而且采用等化计分（难度不同的考试会做换算）。“约折算分”是按“该科满分 ÷ 题数”平均算出来的参考值，实际每题的权重可能不同，一般认为读解的长篇题比短题分量重。</div>
+      <h3>这张表能告诉你什么</h3>
+      <ul>
+        <li>读解题数最少，<b>平均每题分值最高</b>（约 2.3 分），丢一题相当于言語知識丢将近两题，读解时间一定要留够。</li>
+        <li>听解的即時応答题数最多（约 11 题），反应速度直接决定听解分数。</li>
+        <li>每科只要答对大约三分之一就能过 19 分基准分，所以<b>任何一题都不要空着</b>，猜也比空着强。</li>
+      </ul></div>
     <div class="card"><h2>言語知識・読解：110 分钟怎么分</h2>
       <div class="tbl-wrap"><table><thead><tr><th>部分</th><th>时间</th><th>要点</th></tr></thead><tbody>${ST.time.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <h3>做题顺序</h3><ol><li>問題1–4 文字词汇（快速过，不会 10 秒内猜）</li><li>問題5–7 文法</li><li>問題13 情報検索（最容易得分）</li><li>問題8 短文 → 問題9 中文 → 問題11 統合</li><li>問題10 長文 → 問題12 主張理解（最难，放最后）</li><li>剩下的时间检查答题卡</li></ol></div>

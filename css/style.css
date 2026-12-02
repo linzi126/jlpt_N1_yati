@@ -227,3 +227,27 @@ table.cheat td { padding: 4px 6px; font-size: 13px; }
   #print table { border-collapse: collapse; width: 100%; } #print td, #print th { border: 1px solid #ccc; padding: 3px 5px; }
   .noprint { display: none; }
 }
+
+/* 历次试卷回看 */
+.backbar { margin: 0 0 10px; font-size: 15px; }
+.actions h2 { margin-bottom: 10px; }
+.act-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 12px 14px; margin-top: 8px; font: inherit; cursor: pointer; }
+.act-btn b { font-size: 15px; } .act-btn span { font-size: 12.5px; color: var(--muted); }
+.act-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; } .act-btn.primary span { color: rgba(255,255,255,.85); }
+.act-btn:disabled { opacity: .45; cursor: default; }
+.pq.is-bad { border-left: 4px solid var(--st-critical); } .pq.is-ok { border-left: 4px solid var(--st-good); }
+.pv .po { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-family: var(--jp); font-size: 15px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.pv .po.bad { border-color: var(--accent); background: var(--accent-soft); }
+.pv .po.right, .pq.reveal .pv .po.ans { border-color: var(--ok); background: var(--ok-soft); }
+.mine { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.po.bad .mine { color: var(--accent); } .po.right .mine { color: var(--ok); }
+.xp { margin-top: 10px; } .xp summary { color: var(--accent); font-weight: 600; padding: 6px 0; }
+.xbody { background: var(--soft); border-radius: 10px; padding: 12px; font-size: 14px; line-height: 1.8; display: grid; gap: 6px; }
+.xa { font-size: 15px; } .xg { border-top: 1px dashed var(--line); padding-top: 8px; display: grid; gap: 3px; }
+.ptext summary { color: var(--muted); font-size: 13px; padding: 4px 0; }
+/* 题目数量与分值表 */
+table.score td, table.score th { padding: 6px 6px; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.subhead td { background: var(--soft); padding-top: 10px; }
+tr.subtotal td { font-weight: 600; border-bottom: 1px solid var(--ink); }
+tr.need td { font-size: 13px; color: var(--muted); padding-bottom: 12px; }
