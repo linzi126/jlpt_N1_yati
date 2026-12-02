@@ -983,7 +983,6 @@ JSON 格式：
     <div class="card">
       <h2>错题追踪</h2>
       <p class="muted">每道错题都有<b>错因、出题意图、解题步骤、逐项分析</b>。看完分析后重做，<b>连续答对 ${E.MASTER_STREAK} 次</b>才算真正掌握。</p>
-      <p><a href="./ai.html" target="_blank" rel="noopener noreferrer">打开 AI 辅助</a></p>
       ${masteryBar(tc)}
       <div class="seg">${Object.entries(STATE).map(([k, s]) => `<button data-tf="${k}" class="${trackF === k ? 'on' : ''}"><span class="dot st-${s[1]}"></span>${s[0]} ${tc[k]}</button>`).join('')}</div>
       ${secs.length > 1 ? `<div class="chips filt">${['', ...secs].map(s => `<span class="clk ${trackSec === s ? 'on' : ''}" data-ts="${s}">${s ? SECNAME[s] : '全部题型'}</span>`).join('')}</div>` : ''}
@@ -1240,34 +1239,10 @@ ${aiPrompt().split('JSON 格式：')[1]}`;
       if (correct) A.steps = [correct.note];
     }
     A.incomplete = !details || A.opts.some(option => !option.usage);
-    A.promptKey = key;
-    A.promptPick = pick || '';
     const p = A.opts.find(x => x.pick && !x.ans);
     A.err = !pick ? { tag: '未作答', text: '这道题没有作答。考场上任何一题都要猜一个，答错不扣分。' } : p ? { tag: p.tag || '错误', text: p.note } : null;
     return A;
   }
-  document.addEventListener('click', event => {
-    const button = event.target.closest('button[data-analysis-key]');
-    if (!button) return;
-    const key = button.dataset.analysisKey;
-    const [base, sub] = key.split('#');
-    const sec = base.split(':')[0], q = E.findByKey(base);
-    const sq = sub == null ? q : q?.qs?.[Number(sub)];
-    if (!sq) return;
-    const stem = sec === 'order'
-      ? q.b + q.p.map((_, i) => i === q.star ? ' ★ ' : ' ＿＿ ').join('') + q.f
-      : sq.s || sq.q || sq.say || sq.w || `文章空格（${Number(sub) + 1}）`;
-    const opts = sec === 'order' ? q.p : sq.o;
-    const answer = sec === 'order' ? q.p[q.star] : sq.o[sq.a];
-    const question = [
-      q.text ? '原文：' + q.text : '',
-      '题目：' + stem,
-      ...opts.map((option, index) => `${index + 1}. ${option}`),
-      '题库答案：' + answer,
-      '我的选择：' + (button.dataset.analysisPick || '未作答'),
-    ].filter(Boolean).join('\n');
-    window.open('./ai.html#' + encodeURIComponent(question), '_blank', 'noopener,noreferrer');
-  });
   function analysisHTML(A) {
     if (!A) return '<p class="muted">找不到这道题的数据。</p>';
     return `<div class="an">
@@ -1279,7 +1254,7 @@ ${aiPrompt().split('JSON 格式：')[1]}`;
         <div class="an-n">${o.meaning ? `<div><b>中文意思</b> ${esc(o.meaning)}</div>` : ''}
         ${o.usage ? `<div><b>常见搭配或接续</b> <span class="jp">${esc(o.usage)}</span></div>` : ''}
         <div>${o.meaning ? `<b>${o.ans ? '为什么选' : '为什么排除'}</b> ` : ''}${esc(o.note)}</div></div></div>`).join('')}</div>
-      ${A.promptKey ? `<div class="an-sec">${A.incomplete ? '<p class="muted sm">这道题的逐项释义、搭配或理由还未全部录入。</p>' : ''}<button type="button" class="btn ghost sm" data-analysis-key="${esc(A.promptKey)}" data-analysis-pick="${esc(A.promptPick)}">在 AI 辅助中讲解这道题</button></div>` : ''}
+      ${A.incomplete ? '<p class="muted sm">本题部分选项暂缺详细释义、搭配或接续。</p>' : ''}
       ${A.basis ? `<div class="an-sec"><h4>原文依据・补充</h4><p>${esc(A.basis)}</p></div>` : ''}
       ${A.g ? `<div class="an-sec"><h4>④ 考点讲解</h4><div class="xg"><div><a href="#" class="jp" data-gl="${A.g.id}">${esc(A.g.pattern)}</a> — ${esc(A.g.meaning)}</div>
         ${A.d.jx ? `<div><span class="muted">接续</span> <span class="jp">${esc(A.d.jx)}</span></div>` : ''}${A.d.note ? `<div><span class="muted">要点</span> ${esc(A.d.note)}</div>` : ''}
