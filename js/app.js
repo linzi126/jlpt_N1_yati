@@ -21,10 +21,29 @@
   let srs = E.load('srs', {});
   let qstats = E.load('qstats', {});
   let fixed = E.load('fixed', {});
+  let wrongLog = E.load('wrongLog', []);
   let sprint = E.load('sprint', {});
   let passIn = E.load('passIn', { lk: null, lkN: 40, rd: 60, rdN: 30, ls: 60, lsN: 30, adjust: 0, sigma0: 4 });
   const saveProgress = () => { E.save('wrong', wrong); E.save('qstats', qstats); E.save('fixed', fixed); E.save('srs', srs); };
-  const record = (key, ok, g) => E.record(qstats, wrong, fixed, key, ok, g);
+  const record = (key, ok, g) => {
+    E.record(qstats, wrong, fixed, key, ok, g);
+    if (ok) delete srs['w:' + key];
+  };
+  function logWrong(k, p, a, label) {
+    wrongLog.push({ k, p, a, label, t: Date.now() });
+    E.save('wrongLog', wrongLog);
+  }
+  // 旧版答对一次后仍在错题本里的题，也按新规则移出。
+  let migrated = false;
+  for (const key of Object.keys(wrong)) {
+    const stat = qstats[key];
+    if (!stat || !(stat.streak > 0)) continue;
+    delete wrong[key];
+    delete srs['w:' + key];
+    fixed[key] = stat.last || E.today();
+    migrated = true;
+  }
+  if (migrated) saveProgress();
 
   /* ---------- 顶部、导航 ---------- */
   $('#examName').textContent = '2026年12月6日（日）· 第2回';
@@ -92,7 +111,7 @@
     const lk = lkAcc() || { acc: 0.6, n: 40 };
     return [{ name: '言語知識', acc: lk.acc, n: lk.n }, { name: '読解', acc: passIn.rd / 100, n: passIn.rdN }, { name: '聴解', acc: passIn.ls / 100, n: passIn.lsN }];
   }
-  const trackCounts = () => { const c = { retest: 0, firm: 0, done: Object.keys(fixed).length }; Object.keys(wrong).forEach(k => c[E.trackState(qstats, k)]++); return c; };
+  const trackCounts = () => { const c = { retest: 0, done: Object.keys(fixed).length }; Object.keys(wrong).forEach(k => c[E.trackState(qstats, k)]++); return c; };
 
   /* ================= 冲刺（首页） ================= */
   function renderHome() {
@@ -131,7 +150,7 @@
 
     <div class="grid4">
       <a class="kpi" href="#" data-go="review:today"><span>今日复习</span><b>${q.due.length + q.fresh.length}</b><small>张卡片</small></a>
-      <a class="kpi" href="#" data-go="review:track"><span>待重测错题</span><b>${tc.retest}</b><small>巩固中 ${tc.firm}</small></a>
+      <a class="kpi" href="#" data-go="review:track"><span>待重测错题</span><b>${tc.retest}</b><small>已移出 ${tc.done}</small></a>
       <a class="kpi" href="#" data-go="predict:core"><span>必考考点过关</span><b>${cs.pass}/${cs.total}</b><small>未过关 ${cs.fail} · 未测 ${cs.todo}</small></a>
       <a class="kpi" href="#" data-go="predict:vocab"><span>必背词汇过关</span><b>${vocabStats().pass}/${vocabStats().total}</b><small>未过关 ${vocabStats().fail} · 未测 ${vocabStats().todo}</small></a>
     </div>
@@ -338,6 +357,7 @@
         const j = +l.dataset.j, ok = j === r._a;
         box.querySelectorAll('label').forEach(x => { const k = +x.dataset.j; if (k === r._a) x.classList.add('right'); else if (k === j) x.classList.add('bad'); });
         record(r.key, ok, (r.sq || r.q).g); saveProgress();
+        if (!ok) logWrong(r.key, r._o[j], r._o[r._a], '考点例题');
         const q = r.sq || r.q;
         box.querySelector('.exp').innerHTML = (ok ? '✔ 正确。' : `✘ 正确答案：${esc(r._o[r._a])}。`) + (q.exp ? ' ' + esc(q.exp) : '') + (r.sec === 'order' ? ` 完整句子：<span class="jp">${esc(q.b + q.p.join('') + q.f)}</span>` : '');
       });
@@ -710,7 +730,7 @@
     box.innerHTML = `<div class="result-h"><div><div class="muted">${esc(exam.label)}</div><div class="stat">${correct}<small> / ${total}</small></div></div><div class="ring" style="--p:${correct / total}"><span>${pct(correct / total)}</span></div></div>
       ${partHTML}
       ${Object.entries(per).map(([k, v]) => `<div class="secrow"><span class="jp">${k}</span><div class="pbar"><i style="width:${v[0] / v[1] * 100}%"></i></div><span>${v[0]}/${v[1]}</span></div>`).join('')}
-      <p class="muted">用时 ${Math.floor((Date.now() - examStart) / 60000)} 分钟。错题已加入「错题追踪」，连续答对 ${E.MASTER_STREAK} 次才算真正掌握。</p>
+      <p class="muted">用时 ${Math.floor((Date.now() - examStart) / 60000)} 分钟。错题已加入「错题追踪」，重做答对后会从待重测移出。</p>
       <div class="row"><button class="btn" id="toPaper">回看试卷和解析</button>${wrongN ? `<button class="btn ghost" id="rtNow">重做 ${wrongN} 道错题</button>` : ''}</div>`;
     $('#tab-exam').prepend(box); window.scrollTo(0, 0);
     const wk = items.filter(x => !x.ok).map(x => x.k);
@@ -813,7 +833,7 @@
     const lw = Object.keys(wrong).filter(k => k.startsWith('listen:')).length;
     if (!q) {
       Player.stop();
-      if (st.qs.length) history.push({ t: Date.now(), mode: 'listen', label: st.retest ? '听解错题重测' : '听解 即時応答', correct: st.score, total: st.qs.length, lk: false, items: st.qs.map(x => ({ k: x.key, ok: x.ok ? 1 : 0, p: x.pickText || '', a: x.o[x.a] })) }), E.save('history', history);
+      if (st.qs.length) history.push({ t: Date.now(), mode: 'listen', wrongLogged: true, label: st.retest ? '听解错题重测' : '听解 即時応答', correct: st.score, total: st.qs.length, lk: false, items: st.qs.map(x => ({ k: x.key, ok: x.ok ? 1 : 0, p: x.pickText || '', a: x.o[x.a] })) }), E.save('history', history);
       $('#ebody').innerHTML = `<div class="card"><h2>即時応答：${st.score} / ${st.qs.length}</h2><p class="muted">考试中的即時応答有 11–14 题，每题只放一遍。成绩已记入「成绩分析」。</p><div class="row"><button class="btn" id="lsAgain">再来一轮</button>${lw ? `<button class="btn ghost" id="lsWrong">重测听力错题（${lw}）</button>` : ''}</div></div>`;
       $('#lsAgain').onclick = () => { lsState = null; eListen(true); };
       if (lw) $('#lsWrong').onclick = () => { lsState = null; lsOnly = Object.keys(wrong).filter(k => k.startsWith('listen:')); eListen(true); };
@@ -849,6 +869,7 @@
       const i = +l.dataset.i, ok = i === q.a; q.ok = ok; q.pickText = q.o[i];
       if (ok) st.score++;
       record(q.key, ok); saveProgress();
+      if (!ok) logWrong(q.key, q.pickText, q.o[q.a], st.retest ? '听解错题重测' : '听解 即時応答');
       $$('#lsOpts label').forEach(x => { const j = +x.dataset.i; if (j === q.a) x.classList.add('right'); else if (j === i) x.classList.add('bad'); });
       reveal();
       $('#lsExp').innerHTML = (ok ? '✔ ' : '✘ ') + esc(q.raw.tip) + '<div class="row" style="margin-top:8px"><button class="btn sm" id="lsNext">下一题 ▶</button></div>';
@@ -915,9 +936,9 @@ JSON 格式：
   /* ================= 复习 ================= */
   let rSub = 'today', rState = null, trackF = 'retest';
   function renderReview() {
-    $('#tab-review').innerHTML = subtabs(rSub, [['today', '今日复习'], ['papers', '历次试卷'], ['track', '错题追踪'], ['stats', '成绩分析'], ['cheat', '速查表']]) + '<div id="rbody"></div>';
+    $('#tab-review').innerHTML = subtabs(rSub, [['today', '今日复习'], ['papers', '历次试卷'], ['track', '错题追踪'], ['wrongLog', '错题记录'], ['stats', '成绩分析'], ['cheat', '速查表']]) + '<div id="rbody"></div>';
     bindSub('#tab-review', s => { rSub = s; rState = null; paperIdx = null; renderReview(); });
-    ({ today: rToday, papers: rPapers, track: rTrack, stats: rStats, cheat: rCheat, wrong: rTrack })[rSub]();
+    ({ today: rToday, papers: rPapers, track: rTrack, wrongLog: rWrongLog, stats: rStats, cheat: rCheat, wrong: rTrack })[rSub]();
   }
   function cardFront(k) {
     if (k.startsWith('g:')) { const g = GMAP[k.slice(2)]; return g ? `<div class="jp big">${esc(g.pattern)}</div><div class="muted">这个句型是什么意思？</div>` : ''; }
@@ -968,7 +989,7 @@ JSON 格式：
   }
 
   /* ---- 错题追踪 ---- */
-  const STATE = { retest: ['待重测', 'critical', '答错后还没重新做对'], firm: ['巩固中', 'warning', `已连续答对 1 次，再对 ${E.MASTER_STREAK - 1} 次就算掌握`], done: ['已掌握', 'good', `连续答对 ${E.MASTER_STREAK} 次，已移出错题本`] };
+  const STATE = { retest: ['待重测', 'critical', '答错后还没重新做对'], done: ['已掌握', 'good', `连续答对 ${E.MASTER_STREAK} 次，已移出错题本`] };
   let trackSec = '';
   function rTrack() {
     const tc = trackCounts(), picks = lastPicks();
@@ -982,7 +1003,7 @@ JSON 格式：
     $('#rbody').innerHTML = `
     <div class="card">
       <h2>错题追踪</h2>
-      <p class="muted">展开完整分析查看答案与选项解析。看完分析后重做，<b>连续答对 ${E.MASTER_STREAK} 次</b>才算真正掌握。</p>
+      <p class="muted">展开完整分析查看答案与选项解析。重做答对一次就会移出待重测，历史答错仍可在「错题记录」回看。</p>
       ${masteryBar(tc)}
       <div class="seg">${Object.entries(STATE).map(([k, s]) => `<button data-tf="${k}" class="${trackF === k ? 'on' : ''}"><span class="dot st-${s[1]}"></span>${s[0]} ${tc[k]}</button>`).join('')}</div>
       ${secs.length > 1 ? `<div class="chips filt">${['', ...secs].map(s => `<span class="clk ${trackSec === s ? 'on' : ''}" data-ts="${s}">${s ? SECNAME[s] : '全部题型'}</span>`).join('')}</div>` : ''}
@@ -998,7 +1019,7 @@ JSON 格式：
         <details class="xp"><summary>完整分析：答案与选项解析</summary>${analysisHTML(A)}</details>
         <div class="row tq-act"><span class="muted sm">${s ? `作答 ${s.n} 次 · 对 ${s.ok} · 连对 ${s.streak}` : `错 ${wrong[k] || 0} 次`}${trackF === 'done' ? ` · ${fixed[k]} 掌握` : ''}</span>
           <span><button class="btn ghost sm" data-redo="${k}">重做这题</button>${A.sec !== 'listen' ? ` <button class="btn ghost sm" data-sim="${k}">同考点新题</button>` : ''}</span></div>
-      </div>`; }).join('') : `<div class="card"><p class="muted">${trackF === 'retest' ? '没有待重测的题。' : trackF === 'firm' ? '没有巩固中的题。' : '还没有攻克的错题，去重测吧。'}</p></div>`}`;
+      </div>`; }).join('') : `<div class="card"><p class="muted">${trackF === 'retest' ? '没有待重测的题。' : '还没有攻克的错题，去重测吧。'}</p></div>`}`;
     $$('#rbody [data-tf]').forEach(b => b.onclick = () => { trackF = b.dataset.tf; rTrack(); });
     $$('#rbody [data-ts]').forEach(b => b.onclick = () => { trackSec = b.dataset.ts; rTrack(); });
     $$('#rbody .xp').forEach(d => d.ontoggle = () => { if (d.open) d.closest('.pq').classList.add('reveal'); });
@@ -1008,10 +1029,10 @@ JSON 格式：
     const rs = $('#rtSim'); if (rs) rs.onclick = () => { const r = E.buildSimilar(list.map(x => x.k), qstats); if (!r.total) return alert('题库里暂时没有同考点的新题。'); startExam('similar', null, '同考点新题（错题追踪）', r.exam); };
   }
   function masteryBar(tc) {
-    const tot = tc.retest + tc.firm + tc.done;
+    const tot = tc.retest + tc.done;
     if (!tot) return '<p class="muted">还没有错题记录。</p>';
-    return `<div class="stack" role="img" aria-label="待重测 ${tc.retest}，巩固中 ${tc.firm}，已掌握 ${tc.done}">${['retest', 'firm', 'done'].map(k => tc[k] ? `<i class="st-${STATE[k][1]}" style="flex:${tc[k]}" title="${STATE[k][0]} ${tc[k]}"></i>` : '').join('')}</div>
-      <div class="legend">${['retest', 'firm', 'done'].map(k => `<span><span class="dot st-${STATE[k][1]}"></span>${STATE[k][0]} <b>${tc[k]}</b></span>`).join('')}<span class="muted">攻克率 ${pct(tc.done / tot)}</span></div>`;
+    return `<div class="stack" role="img" aria-label="待重测 ${tc.retest}，已掌握 ${tc.done}">${['retest', 'done'].map(k => tc[k] ? `<i class="st-${STATE[k][1]}" style="flex:${tc[k]}" title="${STATE[k][0]} ${tc[k]}"></i>` : '').join('')}</div>
+      <div class="legend">${['retest', 'done'].map(k => `<span><span class="dot st-${STATE[k][1]}"></span>${STATE[k][0]} <b>${tc[k]}</b></span>`).join('')}<span class="muted">攻克率 ${pct(tc.done / tot)}</span></div>`;
   }
 
   /* ---- 成绩分析 ---- */
@@ -1047,8 +1068,8 @@ JSON 格式：
     <div class="grid4">
       <div class="kpi"><span>累计作答</span><b>${N}</b><small>题</small></div>
       <div class="kpi"><span>总正确率</span><b>${N ? pct(OK / N) : '—'}</b><small>&nbsp;</small></div>
-      <div class="kpi"><span>待重测</span><b>${tc.retest}</b><small>巩固中 ${tc.firm}</small></div>
-      <div class="kpi"><span>已攻克错题</span><b>${tc.done}</b><small>连对 ${E.MASTER_STREAK} 次</small></div>
+      <div class="kpi"><span>待重测</span><b>${tc.retest}</b><small>已移出 ${tc.done}</small></div>
+      <div class="kpi"><span>已攻克错题</span><b>${tc.done}</b><small>重做答对</small></div>
     </div>
     <div class="card"><h2>正确率走势</h2>${hs.length ? trendSVG(hs) + `<div class="muted sm" id="trendTip">实心点是整套模拟，空心点是专项、重测或听解。点一个点可以看那次的详情。</div>` : '<p class="muted">还没有做题记录。</p>'}</div>
     <div class="card"><h2>各题型正确率</h2><p class="muted sm">从低到高排列，最上面的就是最该补的。</p>
@@ -1081,7 +1102,7 @@ JSON 格式：
     const rep = Object.entries(wrong).filter(([, c]) => c >= 2);
     if (rep.length) tips.push(`有 <b>${rep.length}</b> 道题错了 2 次以上，说明没有真正理解。先点开对应考点看讲解，再去「错题追踪」重测。`);
     if (wp.length) tips.push(`薄弱考点集中在：${wp.slice(0, 4).map(w => `<a href="#" class="jp" data-gl="${w.g.id}">${esc(w.g.pattern)}</a>`).join('、')}。`);
-    const tot = tc.retest + tc.firm + tc.done;
+    const tot = tc.retest + tc.done;
     if (tot && tc.done / tot < 0.5) tips.push(`错题攻克率只有 ${pct(tc.done / tot)}。考前每天至少重测一轮“待重测”的题。`);
     const core = E.predictGrammar().filter(g => g.tier === 'S'), cd = core.filter(g => mastered[g.id]).length;
     if (cd < core.length) tips.push(`必考核心还有 <b>${core.length - cd}</b> 个没标记掌握，优先过完它们。`);
@@ -1111,7 +1132,7 @@ ${ss.map(s => `${s.name}：${pct(s.acc)}（${s.ok}/${s.n}）`).join('\n')}
 【薄弱文法考点】
 ${wp.slice(0, 10).map(w => `${w.g.pattern}（${w.g.meaning}）：${pct(w.acc)}（${w.ok}/${w.n}）`).join('\n') || '无'}
 
-【错题攻克】待重测 ${tc.retest}，巩固中 ${tc.firm}，已攻克 ${tc.done}
+【错题攻克】待重测 ${tc.retest}，已攻克 ${tc.done}
 
 【错题明细（最多 30 道）】
 ${lines || '无'}
@@ -1314,6 +1335,41 @@ ${lines}
 
 【JSON 格式】${aiPrompt().split('JSON 格式：')[1]}`;
   }
+  function rWrongLog() {
+    const entries = wrongLog.slice();
+    for (const session of history) {
+      if (session.wrongLogged) continue;
+      for (const item of session.items || []) {
+        if (!item.ok) entries.push({ ...item, t: session.t, label: session.label || session.mode });
+      }
+    }
+    entries.sort((a, b) => b.t - a.t);
+    const dates = new Map();
+    for (const entry of entries) {
+      const day = new Date(entry.t).toLocaleDateString('zh-CN');
+      if (!dates.has(day)) dates.set(day, []);
+      dates.get(day).push(entry);
+    }
+    const time = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    $('#rbody').innerHTML = `<div class="card"><h2>错题记录</h2>
+      <p class="muted">${entries.length ? `共 ${entries.length} 次错答或漏答。点开记录查看当时选的答案和讲解。` : '还没有可回看的逐题错答记录。'}</p></div>
+      ${Array.from(dates, ([day, list], index) => `<details class="card" ${index === 0 ? 'open' : ''}>
+        <summary><b>${esc(day)}</b> · ${list.length} 次错答或漏答</summary>
+        ${list.map(entry => {
+          const view = qView(entry.k, entry.p, 1);
+          const when = Number.isFinite(entry.t) ? time.format(entry.t) : '';
+          return `<details class="xp pq reveal">
+            <summary>${esc(when)} ${esc(entry.label || '')} · ${esc(SECNAME[entry.k.split(':')[0]] || '')} · ${entry.p ? '答错' : '未作答'}</summary>
+            <p><b>当时的选择</b> ${esc(entry.p || '未作答')}<br><b>当时的正确答案</b> ${esc(entry.a || view?.ans || '未记录')}</p>
+            ${view ? view.html + analysisHTML(analyze(entry.k, entry.p)) : '<p class="muted">原题已不在当前题库。</p>'}
+          </details>`;
+        }).join('')}
+      </details>`).join('')}`;
+    $$('#rbody [data-play]').forEach(button => button.onclick = () => {
+      const audio = (window.LISTEN_AUDIO || {})[button.dataset.play];
+      if (audio) Player.file(audio.f, 1, () => {});
+    });
+  }
   function rPapers() {
     if (paperIdx != null && history[paperIdx]) return rPaper(paperIdx);
     const fmtT = t => new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -1338,7 +1394,7 @@ ${lines}
       ${wrongItems.length ? `
       <button class="act-btn primary" id="pSimilar" ${sim && sim.total ? '' : 'disabled'}><b>生成同考点新题 ${sim ? sim.total : 0} 道</b><span>${sim && sim.total ? `换题不换考点，不重复这些错题；其中 ${sim.unseen} 道是没做过的新题${sim.short ? `，有 ${sim.short} 道题库里找不到同考点新题` : ''}` : '题库里没有可替换的新题，请用下面的 AI 出类题'}</span></button>
       <button class="act-btn" id="pAI"><b>复制给 AI 出类题</b><span>把错题和考点发给电脑上的 AI，每个考点出 2 道全新的题，再导入手机</span></button>
-      <button class="act-btn" id="pRetest"><b>重做原错题 ${wrongItems.length} 道</b><span>检验是否真的掌握（连对 ${E.MASTER_STREAK} 次才算掌握）</span></button>` : '<p><span class="tag ok">这次全对 🎉</span></p>'}
+      <button class="act-btn" id="pRetest"><b>重做原错题 ${wrongItems.length} 道</b><span>答对即可移出待重测</span></button>` : '<p><span class="tag ok">这次全对 🎉</span></p>'}
     </div>
     <div class="seg"><button data-pf="wrong" class="${paperFilter === 'wrong' ? 'on' : ''}">只看错题 ${wrongItems.length}</button><button data-pf="all" class="${paperFilter === 'all' ? 'on' : ''}">整卷 ${items.length}</button></div>
     <p class="muted sm center">先自己想一想正确答案是哪个，再点「查看答案与解析」。</p>
@@ -1561,7 +1617,7 @@ ${lines}
     <div class="card"><h2>数据管理</h2><p class="muted">学习记录只保存在这台手机的浏览器里。换手机或清理浏览器数据之前，请先导出备份。</p>
       <div class="row"><button class="btn ghost" id="bkOut">导出备份</button><button class="btn ghost" id="bkIn">导入备份</button><button class="btn ghost" id="bkReset">清空全部记录</button></div></div>`;
     bindG('#gbody'); bindMastered('#gbody');
-    const KEYS = ['mastered', 'history', 'wrong', 'srs', 'qstats', 'fixed', 'sprint', 'aiNotes', 'vstats', 'passIn', 'packs', 'heatOverride', 'params', 'tierOpen'];
+    const KEYS = ['mastered', 'history', 'wrong', 'srs', 'qstats', 'fixed', 'wrongLog', 'sprint', 'aiNotes', 'vstats', 'passIn', 'packs', 'heatOverride', 'params', 'tierOpen'];
     $('#bkOut').onclick = () => { const d = {}; KEYS.forEach(k => d[k] = E.load(k, null)); copyText(JSON.stringify(d), '备份已复制到剪贴板，请粘贴保存到备忘录或者发给自己'); };
     $('#bkIn').onclick = () => { const t = prompt('粘贴备份内容：'); if (!t) return; try { const d = JSON.parse(t); KEYS.forEach(k => { if (d[k] != null) E.save(k, d[k]); }); location.reload(); } catch (e) { alert('备份格式不对'); } };
     $('#bkReset').onclick = () => { if (confirm('确定清空全部学习记录？清空后无法恢复。')) { KEYS.forEach(k => { try { localStorage.removeItem('n1_' + k); } catch (e) {} }); location.reload(); } };

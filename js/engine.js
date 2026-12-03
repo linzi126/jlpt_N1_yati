@@ -135,9 +135,9 @@
 
   /* ---------- 答题统计与掌握判定 ----------
    * qstats[key] = { n 作答次数, ok 答对次数, streak 连续答对, last 最近一次日期, g 考点 }
-   * 错题追踪：错过的题 → 待重测（streak 0）→ 巩固中（连续对 1 次）→ 已掌握（连续对 2 次，移出错题本）
+   * 错题追踪：答错进入待重测，重新答对一次后移出
    */
-  E.MASTER_STREAK = 2;
+  E.MASTER_STREAK = 1;
   E.record = function (qstats, wrong, fixed, key, ok, g) {
     const s = qstats[key] || { n: 0, ok: 0, streak: 0 };
     s.n++; if (ok) { s.ok++; s.streak++; } else s.streak = 0;
@@ -147,7 +147,7 @@
     else if (wrong[key] && s.streak >= E.MASTER_STREAK) { delete wrong[key]; fixed[key] = E.today(); }
     return s;
   };
-  E.trackState = (qstats, key) => { const s = qstats[key]; return !s || s.streak === 0 ? 'retest' : s.streak < E.MASTER_STREAK ? 'firm' : 'done'; };
+  E.trackState = (qstats, key) => { const s = qstats[key]; return !s || s.streak === 0 ? 'retest' : 'done'; };
 
   /* 指定题目重测：把 key 列表组成一套卷（长文/問題7 会带上整篇） */
   E.buildRetest = function (keys) {
