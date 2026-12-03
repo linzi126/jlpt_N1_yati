@@ -992,8 +992,8 @@ JSON 格式：
   const STATE = { retest: ['待重测', 'critical', '答错后还没重新做对'], done: ['已掌握', 'good', `连续答对 ${E.MASTER_STREAK} 次，已移出错题本`] };
   let trackSec = '';
   function rTrack() {
-    const tc = trackCounts(), picks = lastPicks();
-    const keys = trackF === 'done' ? Object.keys(fixed).sort((a, b) => (fixed[b] || '').localeCompare(fixed[a] || '')) : Object.keys(wrong).filter(k => E.trackState(qstats, k) === trackF).sort((a, b) => wrong[b] - wrong[a]);
+    const tc = trackCounts(), picks = lastPicks(), totals = wrongTotals(wrongAttempts());
+    const keys = trackF === 'done' ? Object.keys(fixed).sort((a, b) => (fixed[b] || '').localeCompare(fixed[a] || '')) : Object.keys(wrong).filter(k => E.trackState(qstats, k) === trackF).sort((a, b) => (totals.get(b) || 0) - (totals.get(a) || 0));
     const all = keys.map(k => ({ k, A: analyze(k, picks[k]) })).filter(x => x.A);
     const secs = [...new Set(all.map(x => x.A.sec))];
     const list = trackSec ? all.filter(x => x.A.sec === trackSec) : all;
@@ -1017,7 +1017,7 @@ JSON 格式：
         ${v.html}
         ${A.err ? `<div class="tq-err"><b>错因：</b>${pick ? `你选了「<span class="jp">${esc(pick)}</span>」—— ` : ''}${esc(A.err.text)}</div>` : ''}
         <details class="xp"><summary>完整分析：答案与选项解析</summary>${analysisHTML(A)}</details>
-        <div class="row tq-act"><span class="muted sm">${s ? `作答 ${s.n} 次 · 对 ${s.ok} · 连对 ${s.streak}` : `错 ${wrong[k] || 0} 次`}${trackF === 'done' ? ` · ${fixed[k]} 掌握` : ''}</span>
+        <div class="row tq-act"><span class="muted sm">${totals.has(k) ? `累计错 ${totals.get(k)} 次` : '累计次数未记录'}${s ? ` · 作答 ${s.n} 次 · 对 ${s.ok} 次` : ''}${trackF === 'done' ? ` · ${fixed[k]} 掌握` : ''}</span>
           <span><button class="btn ghost sm" data-redo="${k}">重做这题</button>${A.sec !== 'listen' ? ` <button class="btn ghost sm" data-sim="${k}">同考点新题</button>` : ''}</span></div>
       </div>`; }).join('') : `<div class="card"><p class="muted">${trackF === 'retest' ? '没有待重测的题。' : '还没有攻克的错题，去重测吧。'}</p></div>`}`;
     $$('#rbody [data-tf]').forEach(b => b.onclick = () => { trackF = b.dataset.tf; rTrack(); });
@@ -1335,7 +1335,7 @@ ${lines}
 
 【JSON 格式】${aiPrompt().split('JSON 格式：')[1]}`;
   }
-  function rWrongLog() {
+  function wrongAttempts() {
     const entries = wrongLog.slice();
     for (const session of history) {
       if (session.wrongLogged) continue;
@@ -1343,7 +1343,23 @@ ${lines}
         if (!item.ok) entries.push({ ...item, t: session.t, label: session.label || session.mode });
       }
     }
-    entries.sort((a, b) => b.t - a.t);
+    return entries;
+  }
+  function wrongTotals(entries) {
+    const totals = new Map();
+    for (const { k } of entries) totals.set(k, (totals.get(k) || 0) + 1);
+    // 旧记录可能只有总次数，或只有逐题明细。取较大值，避免重复统计同一次作答。
+    for (const [k, stat] of Object.entries(qstats)) {
+      totals.set(k, Math.max(totals.get(k) || 0, (stat.n - stat.ok) || 0));
+    }
+    for (const [k, count] of Object.entries(wrong)) {
+      totals.set(k, Math.max(totals.get(k) || 0, count));
+    }
+    return totals;
+  }
+  function rWrongLog() {
+    const entries = wrongAttempts().sort((a, b) => b.t - a.t);
+    const totals = wrongTotals(entries);
     const dates = new Map();
     for (const entry of entries) {
       const day = new Date(entry.t).toLocaleDateString('zh-CN');
@@ -1352,14 +1368,14 @@ ${lines}
     }
     const time = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
     $('#rbody').innerHTML = `<div class="card"><h2>错题记录</h2>
-      <p class="muted">${entries.length ? `共 ${entries.length} 次错答或漏答。点开记录查看当时选的答案和讲解。` : '还没有可回看的逐题错答记录。'}</p></div>
+      <p class="muted">${entries.length ? `共 ${entries.length} 次错答或漏答。累计错题次数包含漏答。点开记录查看当时选的答案和讲解。` : '还没有可回看的逐题错答记录。'}</p></div>
       ${Array.from(dates, ([day, list], index) => `<details class="card" ${index === 0 ? 'open' : ''}>
         <summary><b>${esc(day)}</b> · ${list.length} 次错答或漏答</summary>
         ${list.map(entry => {
           const view = qView(entry.k, entry.p, 1);
           const when = Number.isFinite(entry.t) ? time.format(entry.t) : '';
           return `<details class="xp pq reveal">
-            <summary>${esc(when)} ${esc(entry.label || '')} · ${esc(SECNAME[entry.k.split(':')[0]] || '')} · ${entry.p ? '答错' : '未作答'}</summary>
+            <summary>${esc(when)} ${esc(entry.label || '')} · ${esc(SECNAME[entry.k.split(':')[0]] || '')} · ${entry.p ? '答错' : '未作答'} · 本题累计错 ${totals.get(entry.k)} 次</summary>
             <p><b>当时的选择</b> ${esc(entry.p || '未作答')}<br><b>当时的正确答案</b> ${esc(entry.a || view?.ans || '未记录')}</p>
             ${view ? view.html + analysisHTML(analyze(entry.k, entry.p)) : '<p class="muted">原题已不在当前题库。</p>'}
           </details>`;
