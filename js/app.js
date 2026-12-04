@@ -127,6 +127,9 @@
       <div class="hero-r"><div class="muted">12月6日（日）JLPT N1</div><div>估计合格概率 <b>${pct(sim.pPass)}</b></div><div class="muted">期望总分 ${sim.expTotal.toFixed(0)} / 180</div></div>
     </div>
 
+    <div class="card">
+      <button type="button" class="act-btn primary" data-go="guide:sprint110"><b>考前一天 · 110 分冲刺</b><span>先拿稳分，按时间止损，查最值得补的题型</span></button>
+    </div>
     <div class="card today">
       <div class="today-h"><div><span class="tag accent">${day.d === today ? '今天' : day.d.slice(5).replace('-', '/')}</span> <b>${esc(day.title)}</b></div><span class="muted">${done.length}/${day.tasks.length}</span></div>
       <div class="muted">目标：${esc(day.goal)}</div>
@@ -1496,15 +1499,64 @@ ${lines}
 
   /* ================= 对策（技巧 + 策略 + 资料，合并为一个板块） ================= */
   let gSub = 'all';
-  const GUIDE_SUBS = [['all', '总策略'], ['vg', '文字・文法'], ['read', '读解'], ['listen', '听解'], ['exp', '高分经验'], ['guess', '不会时怎么猜'], ['pass', '合格计算'], ['lib', '资料库']];
+  const GUIDE_SUBS = [['all', '总策略'], ['sprint110', '110分冲刺'], ['vg', '文字・文法'], ['read', '读解'], ['listen', '听解'], ['exp', '高分经验'], ['guess', '不会时怎么猜'], ['pass', '合格计算'], ['lib', '资料库']];
   function renderGuide() {
     $('#tab-guide').innerHTML = subtabs(gSub, GUIDE_SUBS) + '<div id="gbody"></div>';
     bindSub('#tab-guide', s => { gSub = s; renderGuide(); });
-    ({ all: gAll, vg: gVG, read: gRead, listen: gListen, exp: gExp, guess: gGuess, pass: sPass, lib: gLib })[gSub]();
+    ({ all: gAll, sprint110: gSprint110, vg: gVG, read: gRead, listen: gListen, exp: gExp, guess: gGuess, pass: sPass, lib: gLib })[gSub]();
     bindGo('#gbody'); $$('#gbody [data-act]').forEach(a => a.onclick = e => { e.preventDefault(); runAct(a.dataset.act); });
   }
   const tipList = rows => rows.map((r, i) => `<div class="tip"><div class="tip-h"><span class="tip-n">${i + 1}</span>${esc(r[0])}</div><div class="tip-b">${esc(r[1])}</div></div>`).join('');
   const T = () => window.TIPS;
+
+  function gSprint110() {
+    const stats = secStats().filter(item => item.n > 0);
+    const repair = stats.filter(item => item.n >= 5 && item.acc < 0.8)
+      .sort((a, b) => (b.n - b.ok) - (a.n - a.ok) || a.acc - b.acc).slice(0, 3);
+    const practice = [
+      ['文字・語彙', '先收能直接确认的题', '漢字読み先辨长音、促音、浊音；文脈規定用空格两侧的固定搭配排除；用法要看助词和搭配对象。单道无把握约 30–45 秒先标记。'],
+      ['文法', '先解决接续，再比意思', '問題5 先看接续和敬语动作方向；問題6 找互相锁定的两个语块，拼完整句后数到★；問題7 读空格前后一句，确认是因果、转折还是补充。'],
+      ['読解', '先做证据容易定位的题', '情報検索先圈人数、费用、截止和例外；短文先看问什么，再回文找证据；长文优先核对转折后的主张与下划线附近的理由。定位不到时先跳过该小题，回头再做。'],
+      ['聴解', '跟最后的决定，丢一题就翻篇', '課題理解记「谁、接下来做什么」；ポイント理解先听清问项；概要理解记说话人最终立场；即時応答先判断请求、拒绝或反问；統合理解按人物分别记条件，提案被否决时及时改记。'],
+    ];
+    $('#gbody').innerHTML = `
+      <div class="card">
+        <h2>考前一天 · 110 分冲刺</h2>
+        <p><b>目标分配示例：言語知識 40 ＋ 読解 35 ＋ 聴解 35 = 110。</b>听解更强时，也可以把目标换成 35 ＋ 35 ＋ 40。</p>
+        <p>官方合格线为总分 <b>100/180</b>，且三科各 <b>19/60</b>。110 是备考目标，比总分合格线多留 10 分。官方采用量尺分数，逐题固定分值及可用的题型得分权重未公开。下面按定位难度、时间开销和你的练习记录安排，无法保证分数。</p>
+        <div class="row"><a href="https://www.jlpt.jp/e/guideline/results.html" target="_blank" rel="noopener">官方合格标准</a><a href="https://www.jlpt.jp/sp/e/faq/" target="_blank" rel="noopener">官方计分说明</a></div>
+      </div>
+      <div class="card">
+        <h2>110 分钟怎么用</h2>
+        <table class="cheat"><tbody>
+          <tr><th>0–35 分钟</th><td>文字词汇、文法。会的先答，卡住先标记。第 35 分钟切到读解。</td></tr>
+          <tr><th>35–100 分钟</th><td>读解。可先做信息检索和短文，再处理中文、长文和统合。信息检索可先用约 4–6 分钟，保留长文时间。</td></tr>
+          <tr><th>100–110 分钟</th><td>回收标记题，补齐空格，按题号核对答题卡。平时读解偏慢，可把切换点提前 5 分钟。</td></tr>
+          <tr><th>聴解约 55 分钟</th><td>跟录音节奏作答。按监考提示翻页。上一题没听清，先选最合理的就跟下一题。</td></tr>
+        </tbody></table>
+      </div>
+      <div class="card">
+        <h2>优先拿哪些题</h2>
+        ${practice.map(([name, title, detail]) => `<details class="fc-topic"><summary><b>${name} · ${title}</b></summary><div class="fc-body"><p>${detail}</p></div></details>`).join('')}
+      </div>
+      <div class="card">
+        <h2>用你的答题记录找失分</h2>
+        ${repair.length ? `<p class="muted sm">按本站已记录的错答或漏答次数排序，至少作答 5 次才列入。重复做题也计入。</p>
+          ${repair.map(item => `<div class="secrow"><b>${esc(item.name)}</b><span>错或漏 ${item.n - item.ok}/${item.n} · 正确率 ${pct(item.acc)}</span></div>`).join('')}`
+          : '<p class="muted">暂时没有满足筛选条件的明显薄弱题型。可先用最近一次限时卷，找正确率最低或漏答最多的部分。</p>'}
+        <div class="row"><button type="button" class="btn ghost sm" data-go="review:track">复盘错题</button><button type="button" class="btn ghost sm" data-go="review:stats">看题型成绩</button></div>
+      </div>
+      <div class="card">
+        <h2>最后一天练 90 分钟</h2>
+        <ol>
+          <li><b>30 分钟</b> 重做最常错的题，写下一条下次能用的判断依据。</li>
+          <li><b>25 分钟</b> 限时完成信息检索、一篇短文和一组自己最慢的读解小题，复核原文证据。</li>
+          <li><b>25 分钟</b> 用官方练习音频按一遍播放做薄弱听解题型，错题才回听。</li>
+          <li><b>10 分钟</b> 把开考后的 35／100／110 分钟节点记下来，确认准考证、考点路线和到场时间。</li>
+        </ol>
+        <div class="row"><button type="button" class="btn sm" data-act="only:reading,longread">做读解专项</button><button type="button" class="btn ghost sm" data-act="listen">练即時応答</button><a href="https://www.jlpt.jp/e/samples/sampleindex.html" target="_blank" rel="noopener">官方练习题与音频</a></div>
+      </div>`;
+  }
 
   function listHTML() {
     return `<h2>JLPT N1 应考清单 · 2026年12月6日（日）</h2>
@@ -1543,12 +1595,12 @@ ${lines}
         <div class="kpi s"><span>每科基准分</span><b>19</b><small>任何一科低于 19 都不合格</small></div>
       </div>
       ${scoreHTML()}
-      <div class="note sm" style="margin-top:10px"><b>说明：</b>题数用的是近年常见值，每次可能有 ±1–2 题的变化，以当天的试卷为准。官方只公布每科满分（60）、基准分（19）和合格线（100），<b>不公布每道题的分值</b>，而且采用等化计分（难度不同的考试会做换算）。“约折算分”是按“该科满分 ÷ 题数”平均算出来的参考值，实际每题的权重可能不同，一般认为读解的长篇题比短题分量重。</div>
+      <div class="note sm" style="margin-top:10px"><b>说明：</b>题数用的是近年常见值，每次可能有 ±1–2 题的变化，以当天的试卷为准。官方只公布每科满分（60）、基准分（19）和合格线（100），<b>不公布每道题的分值</b>，而且采用等化计分（难度不同的考试会做换算）。“约折算分”是按“该科满分 ÷ 题数”平均算出来的参考值，这一折算无法判断某个题型的实际分值，也无法换算每科至少要答对几题。</div>
       <h3>这张表能告诉你什么</h3>
       <ul>
         <li>读解题数最少，<b>平均每题分值最高</b>（约 2.3 分），丢一题相当于言語知識丢将近两题，读解时间一定要留够。</li>
         <li>听解的即時応答题数最多（约 11 题），反应速度直接决定听解分数。</li>
-        <li>每科只要答对大约三分之一就能过 19 分基准分，所以<b>任何一题都不要空着</b>，猜也比空着强。</li>
+        <li>每科都要达到 19 分的量尺分数。遇到不会的题，先排除明显不合适的选项，交卷前补齐空格。</li>
       </ul></div>
     <div class="card"><h2>言語知識・読解：110 分钟怎么分</h2>
       <div class="tbl-wrap"><table><thead><tr><th>部分</th><th>时间</th><th>要点</th></tr></thead><tbody>${ST.time.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
