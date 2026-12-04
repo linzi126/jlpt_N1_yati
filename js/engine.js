@@ -124,6 +124,44 @@
     cat.forEach(g => { g.rank = 0; g.tier = 'K'; });
     return cat.concat(rest);
   };
+  /* 12 月总览使用同一版历史汇总。零正确项与宽类别单独展示。 */
+  E.decemberForecast = function () {
+    const history = window.HIST || {};
+    const sessions = window.HIST_SESSIONS || 31;
+    const categories = new Set(window.HIST_CATEGORY || []);
+    const pool = E.grammarPool().map(g => {
+      const [T, D, recent] = history[g.id] || [0, 0, ''];
+      return { ...g, T, D, recent, isCategory: categories.has(g.id) };
+    });
+    const observed = pool.filter(g => !g.isCategory && Object.prototype.hasOwnProperty.call(history, g.id));
+    const sum = observed.reduce((total, g) => total + g.T, 0);
+    const rank = observed.filter(g => g.T > 0).map(g => {
+      const peers = observed.filter(other => other.id !== g.id && other.cat === g.cat);
+      const prior = peers.length >= 3
+        ? peers.reduce((total, other) => total + other.T, 0) / (peers.length * sessions)
+        : (sum - g.T) / (Math.max(1, observed.length - 1) * sessions);
+      return { ...g, score: (g.T + 8 * prior) / (sessions + 8) };
+    }).sort((a, b) => b.T - a.T || b.score - a.score || a.id.localeCompare(b.id));
+    const contrasts = observed.filter(g => g.D >= 3 && g.D > g.T)
+      .sort((a, b) => b.D - a.D || b.T - a.T || a.id.localeCompare(b.id));
+    return { rank, contrasts, categories: pool.filter(g => g.isCategory), sessions };
+  };
+
+  E.buildForecastQuiz = function (ids, qstats, limit = 8) {
+    const priority = ({ key }) => {
+      const stat = qstats[key];
+      return !stat ? 1 : stat.streak === 0 ? 0 : 2;
+    };
+    const selected = new Set();
+    for (const id of ids) {
+      const available = E.questionsFor(id).filter(item => !selected.has(item.key));
+      available.sort((a, b) => priority(a) - priority(b) || (qstats[a.key]?.n || 0) - (qstats[b.key]?.n || 0));
+      if (available.length) selected.add(available[0].key);
+      if (selected.size >= limit) break;
+    }
+    return E.buildRetest([...selected]);
+  };
+
   /* 押题分层：K = 宽类别（单独复习，不占清单名额）；S/A = 必考 32 项具体句型 */
   E.TIERS = [
     { k: 'K', n: 0, name: '宽类别（每场都考）', desc: '敬语、句末语气、授受、文章语法：不是单个句型，每场几乎都有，单独复习' },

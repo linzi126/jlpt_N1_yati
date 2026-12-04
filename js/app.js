@@ -77,7 +77,7 @@
   function runAct(act) {
     const [k, v] = act.split(':');
     if (k === 'exam') { show('exam'); startExam(v, null, { predict: '压题卷', random: '随机卷', wrong: '错题卷' }[v]); }
-    else if (k === 'only') { show('exam'); startExam('predict', v.split(','), { grammar: '文法专项', longread: '中文・長文・統合・主張' }[v] || '文字词汇专项'); }
+    else if (k === 'only') { show('exam'); startExam('predict', v.split(','), { grammar: '文法专项', 'grammar,order,passage': '文法专项', 'reading,longread': '读解专项', longread: '中文・長文・統合・主張' }[v] || '文字词汇专项'); }
     else if (k === 'listen') { eSub = 'listen'; lsState = null; show('exam'); }
     else if (k === 'vocab') { show('predict', 'vocab'); vQuiz('open'); }
     else if (k === 'paper') {
@@ -228,29 +228,76 @@
   }
   /* 12 月出题预测：出题者视角，按大题 */
   function pForecast() {
-    const F = window.PREDICT_2612 || [], P = window.PAPER_2612;
-    const core = E.coreList();
-    const COMPO = [['经典 N1 句型', 2.5, '如 ならでは・とあって・始末だ'], ['N2–N3 句型', 3.5, '如 ようがない・からには・ことなく・に限って'], ['句末语气', 2.5, '如 ていたかもしれない・はずがない・ようとしない'], ['敬语・授受', 1.5, '如 お～ください・て参る・てもらえる']];
+    const forecast = E.decemberForecast(), paper = window.PAPER_2612;
+    const first = forecast.rank.slice(0, 6);
+    const more = forecast.rank.slice(6, 18);
+    const status = { fail: '最近答错', todo: '未测', pass: '已掌握' };
+    const topic = g => {
+      const d = (window.GDETAIL || {})[g.id] || {};
+      const st = E.coreStatus(g.id, qstats, mastered);
+      return `<details class="fc-topic">
+        <summary><b class="jp">${esc(g.pattern)}</b><span>${g.isCategory ? '题型方向' : '正确项 ' + g.T + ' 次'} · ${status[st]}</span></summary>
+        <div class="fc-body">
+          <p>${esc(g.meaning)}</p>
+          ${d.jx ? `<p><b>接续</b> <span class="jp">${esc(d.jx)}</span></p>` : ''}
+          <p class="jp">${esc(g.example)}</p>
+          ${d.pit ? `<p><b>易错点</b> ${esc(d.pit)}</p>` : ''}
+          ${!g.isCategory ? `<p class="muted sm">2010–2025 年文法汇总 · 正确项 ${g.T} 次 · 干扰项 ${g.D} 次</p>` : ''}
+          <div class="row"><button type="button" class="btn ghost sm" data-gl="${esc(g.id)}">学这个考点</button>${E.questionsFor(g.id).length ? `<button type="button" class="btn sm" data-fc-test="${esc(g.id)}">测这个考点</button>` : ''}</div>
+        </div>
+      </details>`;
+    };
+    const skills = [
+      { name: '文法・問題5–7', leads: '高频句型 · 敬语授受 · 句末语气 · 篇章接续', detail: '問題5 看接续和句末语气；問題6 先拼固定句型再排修饰语；問題7 判断前后句的转折、补充和因果。', go: 'predict:grammar', act: 'only:grammar,order,passage' },
+      { name: '文字词汇・問題1–4', leads: '读音长短 · 固定搭配 · 近义辨析', detail: '练「暗礁に乗り上げる」「歯止めをかける」，区分「見込み／見通し／見積もり」。读音留意长音、促音和浊音。', go: 'predict:vocab', act: 'only:kanji,context,para,usage' },
+      { name: '读解・問題8–13', leads: '作者主张 · A/B 观点对照 · 例外条件', detail: '主旨题标出让步后的结论；对照题核对两文各自的立场；信息检索按资格、期限和例外逐项筛选。', go: 'predict:reading', act: 'only:reading,longread' },
+      { name: '听解', leads: '最终决定 · 条件变更 · 即時応答', detail: '任务理解先抓谁做什么；听到提案被否决时更新选择。即時応答留意请求、婉拒、反问和敬语方向。站内专项为即時応答。', go: 'predict:listening', act: 'listen' },
+    ];
+    const sections = (window.PREDICT_2612 || []).filter(item => !item.part.startsWith('問題5'));
     $('#pbody').innerHTML = `
-    <div class="card fc-head">
-      <h2>2026年12月 N1 出题预测</h2>
-      <p class="muted sm">站在出题者的角度：先按官方题型确定每个大题的结构，再根据 2010–2025 年统计、近 4 场逐场答案和押题模型，推出“会怎么出、考哪类点、具体考哪些”。</p>
-      <div class="note sm"><b>可信度说明：</b>“题型怎么出”的标签（几乎每场 / 多数场次 / 常见）是根据历年题目结构做的<b>经验判断，没有经过统计校准</b>；“具体考哪个句型或单词”更不确定，单个点通常只有百分之几到十几。没有人能提前知道真题。请把这页当作<b>复习优先级</b>，最好再用官方题做一次限时诊断，用结果来决定复习顺序。</div>
-      ${P ? '<button class="act-btn primary" data-act="paper"><b>按这份预测做押题卷（110 分钟）</b><span>言語知識 + 読解，問題1–13 完整一套</span></button>' : ''}
-    </div>
-    <div class="card"><h2>問題5 文法 10 题的预测构成</h2>
-      <p class="muted sm">依据：2025年7月 问题5 完整答案和其他 3 场的回忆版。这是押题方向最重要的一条：经典 N1 句型只占一小部分。</p>
-      <div class="compo">${COMPO.map(c => `<div class="compo-row"><span>${c[0]}</span><div class="pbar"><i style="width:${c[1] / 4 * 100}%"></i></div><b>${c[1]} 题</b><div class="muted sm compo-ex jp">${c[2]}</div></div>`).join('')}</div>
-    </div>
-    ${F.map(f => `<div class="card fc">
-      <div class="row between"><h2 class="jp">${esc(f.part)}</h2><span class="tag">${f.n} 题</span></div>
-      <p>${esc(f.how)}</p>
-      ${f.must.map(m => `<div class="prio-row"><span class="prio ${m[1] >= 0.9 ? 'p1' : m[1] >= 0.8 ? 'p2' : 'p3'}">${m[1] >= 0.9 ? '几乎每场' : m[1] >= 0.8 ? '多数场次' : '常见'}</span><span>${esc(m[0])}</span></div>`).join('')}
-      ${f.cand ? `<div class="fc-c"><span class="muted">候选考点</span> <span class="jp">${esc(f.cand)}</span></div>` : ''}
-      ${f.avoid ? `<div class="fc-c muted"><span>近期已考、出题者大概率回避</span> <span class="jp">${esc(f.avoid)}</span></div>` : ''}
-      ${f.part.startsWith('問題5') ? `<div class="fc-c"><span class="muted">本系统必考 ${core.length} 考点</span> ${core.slice(0, 16).map(g => `<a href="#" class="jp" data-gl="${g.id}">${esc(g.pattern.replace(/（.*?）/g, ''))}</a>`).join('、')}… <a href="#" data-go="predict:core">全部 →</a></div>` : ''}
-    </div>`).join('')}`;
-    $$('#pbody [data-act]').forEach(b => b.onclick = () => runAct(b.dataset.act));
+      <div class="card fc-head">
+        <h2>2026年12月 N1 出题预测</h2>
+        <p class="muted sm">先练下面的高频句型，再按薄弱题型测试。候选依据是历史统计与近期回忆，具体题目以考场为准。</p>
+        <div class="fc-chips">${first.map(g => `<button type="button" class="btn ghost sm jp" data-gl="${esc(g.id)}">${esc(g.pattern)}</button>`).join('')}</div>
+        <div class="row fc-actions">
+          ${first.length ? '<button type="button" class="btn" data-fc-test="first">测高频候选</button>' : ''}
+          ${paper ? '<button type="button" class="btn ghost" data-act="paper">做 110 分钟押题卷</button>' : ''}
+        </div>
+      </div>
+      <div class="card">
+        <h2>各科先练什么</h2>
+        ${skills.map(skill => `<details class="fc-topic"><summary><b>${esc(skill.name)}</b><span>${esc(skill.leads)}</span></summary>
+          <div class="fc-body"><p>${esc(skill.detail)}</p><div class="row"><a class="btn ghost sm" href="#" data-go="${skill.go}">学习与例题</a><button type="button" class="btn sm" data-act="${skill.act}">开始专项测试</button></div></div></details>`).join('')}
+      </div>
+      <div class="card">
+        <h2>文法候选详解</h2>
+        ${first.map(topic).join('')}
+        <details class="fc-topic"><summary><b>展开更多候选</b><span>${more.length} 项</span></summary><div class="fc-body">${more.map(topic).join('')}</div></details>
+        <details class="fc-topic"><summary><b>敬语、句末语气与篇章接续</b><span>题型方向</span></summary><div class="fc-body">${forecast.categories.map(topic).join('')}</div></details>
+        <details class="fc-topic"><summary><b>高频干扰项</b><span>练近义辨析</span></summary><div class="fc-body">${forecast.contrasts.slice(0, 8).map(topic).join('')}</div></details>
+      </div>
+      <div class="card">
+        <details class="fc-topic"><summary><b>更多大题的考法与候选</b></summary><div class="fc-body">
+          ${sections.map(item => `<details class="fc-topic"><summary><b class="jp">${esc(item.part)}</b></summary><div class="fc-body"><p>${esc(item.how.replaceAll('一定是', '常见练法是').replaceAll('几乎都是', '常见的是'))}</p>${item.cand ? `<p><b>候选练习</b> ${esc(item.cand.replace('（概率最高）',''))}</p>` : ''}</div></details>`).join('')}
+        </div></details>
+        <details class="fc-topic"><summary><b>预测依据</b></summary><div class="fc-body">
+          <p>按 ${forecast.sessions} 场文法汇总的正确项次数排序。同次数用同类考点平滑分打破并列，统计未列出的考点不参与本页排序。干扰项单独列作辨析，近期考过的考点保留。题库测试优先选最近答错或没做过的题。</p>
+          <p>历史数据来自社区汇总，缺少完整的逐场对照，暂无法验证下一场的命中率。</p>
+          <a href="#" data-go="predict:model">模型说明与数据来源</a>
+        </div></details>
+      </div>`;
+    $$('#pbody [data-act]').forEach(button => button.onclick = () => runAct(button.dataset.act));
+    $$('#pbody [data-fc-test]').forEach(button => button.onclick = () => {
+      const id = button.dataset.fcTest;
+      const ids = id === 'first' ? first.map(g => g.id).sort((a, b) => {
+        const priority = { fail: 0, todo: 1, pass: 2 };
+        return priority[E.coreStatus(a, qstats, mastered)] - priority[E.coreStatus(b, qstats, mastered)];
+      }) : [id];
+      const exam = E.buildForecastQuiz(ids, qstats);
+      if (!exam.length) return;
+      show('exam');
+      startExam('core', null, id === 'first' ? '12 月高频候选测试' : '考点测试：' + GMAP[id].pattern, exam);
+    });
     bindGo('#pbody');
   }
 
