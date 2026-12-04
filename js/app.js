@@ -225,10 +225,324 @@
   /* ================= 押题 ================= */
   let pSub = 'forecast', pFilter = { q: '', hideDone: false };
   function renderPredict() {
-    $('#tab-predict').innerHTML = subtabs(pSub, [['forecast', '12月预测'], ['core', '必考清单'], ['grammar', '文法分层'], ['vocab', '文字词汇'], ['reading', '读解'], ['listening', '听解'], ['model', '模型说明']]) + '<div id="pbody"></div>';
+    $('#tab-predict').innerHTML = subtabs(pSub, [['forecast', '12月预测'], ['core', '必考清单'], ['grammar', '文法分层'], ['vocab', '文字词汇'], ['onomatope', '拟声拟态词'], ['reading', '读解'], ['listening', '听解'], ['model', '模型说明']]) + '<div id="pbody"></div>';
     bindSub('#tab-predict', s => { pSub = s; renderPredict(); });
-    ({ forecast: pForecast, core: pCore, grammar: pGrammar, vocab: pVocab, reading: pReading, listening: pListening, model: pModel })[pSub]();
+    ({ forecast: pForecast, core: pCore, grammar: pGrammar, vocab: pVocab, onomatope: pOnomatope, reading: pReading, listening: pListening, model: pModel })[pSub]();
   }
+  const ONOMATOPE_GROUPS = [
+  [
+    "带「ぱ」的词",
+    "先记词根和搭配。「ぱ」有时让人联想到清脆、利落的动作，也出现在疲劳或紧张的词里，不能单靠字音猜义。",
+    [
+      [
+        "ぱっと",
+        "一下子、突然；豁然",
+        "ぱっと目を開ける／顔がぱっと明るくなる",
+        "抓瞬间变化。ぱっとしない则表示不起眼、不怎么样。"
+      ],
+      [
+        "ぱちぱち",
+        "噼啪声；啪啪拍手",
+        "ぱちぱちと拍手する／火がぱちぱちとはぜる",
+        "抓反复的短声，既可以是掌声，也可以是火星声。"
+      ],
+      [
+        "ぱらぱら",
+        "稀疏散落；随手翻阅",
+        "雨がぱらぱら降る／本をぱらぱらめくる",
+        "少量、零零散散。对照「ざあざあ降る」的大雨。"
+      ],
+      [
+        "ぱくぱく",
+        "大口不停地吃；嘴一张一合",
+        "ぱくぱく食べる／口をぱくぱくさせる",
+        "记嘴巴反复开合的画面。"
+      ],
+      [
+        "ぱんぱん",
+        "绷得很紧；塞得满满的",
+        "荷物でかばんがぱんぱんだ",
+        "抓容器或身体部位被撑紧的状态。"
+      ],
+      [
+        "さっぱり",
+        "清爽；和否定连用表示完全不",
+        "さっぱりした味／さっぱり分からない",
+        "有「分からない」等否定线索时，优先理解为完全不懂。"
+      ],
+      [
+        "すっぱり",
+        "干脆断掉、彻底停止",
+        "たばこをすっぱりやめる",
+        "侧重切断或终止，常搭配「やめる」「断つ」。"
+      ],
+      [
+        "きっぱり",
+        "断然、明确地",
+        "誘いをきっぱり断る／きっぱりと言い切る",
+        "侧重态度明确。和「すっぱりやめる」按动作对象记。"
+      ]
+    ]
+  ],
+  [
+    "「っ＋り」看状态",
+    "这类词常把动作或状态说得更具体。先用动词锁定语义，再看词形。",
+    [
+      [
+        "すっきり",
+        "清爽；清楚利落",
+        "気分がすっきりする／すっきりした説明",
+        "困扰被清掉或表达清晰。"
+      ],
+      [
+        "しっかり",
+        "牢靠、确实；认真地",
+        "ひもをしっかり結ぶ／しっかり確認する",
+        "重点是可靠、扎实。"
+      ],
+      [
+        "うっかり",
+        "一时疏忽",
+        "うっかり約束を忘れる",
+        "无意的失误，对照「わざと」。"
+      ],
+      [
+        "こっそり",
+        "悄悄地、背着人",
+        "こっそり部屋を出る",
+        "行为要避人耳目。"
+      ],
+      [
+        "ぐっすり",
+        "睡得很沉",
+        "朝までぐっすり眠る",
+        "看到「眠る」时可先想到这个搭配。"
+      ],
+      [
+        "ぼんやり",
+        "模糊；发呆",
+        "ぼんやり見える／ぼんやり窓の外を見る",
+        "视野不清或注意力不集中，词形没有小「っ」。"
+      ],
+      [
+        "がっかり",
+        "失望、泄气",
+        "結果にがっかりする",
+        "带「か」并非「ぱ」。常拿来跟下面的「ぐったり」一起区分。"
+      ],
+      [
+        "ぐったり",
+        "疲惫无力",
+        "暑さでぐったりする",
+        "身体没力。不要和「がっかり」的心理失望混淆。"
+      ]
+    ]
+  ],
+  [
+    "叠词看反复或持续",
+    "重复词形常让人联想到持续、反复或散布。考试里主要用搭配区分。",
+    [
+      [
+        "うろうろ",
+        "徘徊、转来转去",
+        "駅前をうろうろする",
+        "有来回移动的动作。"
+      ],
+      [
+        "そわそわ",
+        "坐立不安、心神不定",
+        "発表前からそわそわする",
+        "心理不安，不要求真的来回走。"
+      ],
+      [
+        "いらいら",
+        "烦躁、焦躁",
+        "渋滞でいらいらする",
+        "强调烦躁不耐烦。"
+      ],
+      [
+        "じろじろ",
+        "盯着反复看",
+        "人をじろじろ見る",
+        "目光让对方不自在。"
+      ],
+      [
+        "にこにこ",
+        "笑眯眯的",
+        "にこにこしながら話す",
+        "笑容持续。"
+      ],
+      [
+        "びくびく",
+        "战战兢兢",
+        "叱られないかとびくびくする",
+        "担心某种不好的事。"
+      ],
+      [
+        "ばらばら",
+        "分散；不一致",
+        "意見がばらばらだ／紙がばらばらになる",
+        "侧重各不相同或散成一片；区别「ぱらぱら」的稀疏连续动作。"
+      ]
+    ]
+  ],
+  [
+    "声音、瞬间与程度",
+    "优先看是听见了声音，还是描写动作、感觉或程度。",
+    [
+      [
+        "どっと",
+        "一下子涌来、爆发",
+        "観客がどっと笑う／人がどっと押し寄せる",
+        "强调一阵集中爆发或大量涌入。"
+      ],
+      [
+        "はっと",
+        "猛然一惊、突然意识到",
+        "名前を呼ばれてはっとする",
+        "侧重人的惊觉；「ぱっと」可描写外部的突然变化。"
+      ],
+      [
+        "そっと",
+        "轻轻地、悄悄地",
+        "ドアをそっと閉める",
+        "强调动作轻；「こっそり」强调不让人发现。"
+      ],
+      [
+        "ひやり",
+        "凉了一下；吓出一身冷汗",
+        "車が近づいてひやりとした",
+        "经常是短暂的惊险感。"
+      ],
+      [
+        "ざあざあ",
+        "哗哗声",
+        "雨がざあざあ降る",
+        "声音大且连续，和小雨「ぱらぱら」形成对照。"
+      ]
+    ]
+  ]
+];
+  const ONOMATOPE_QUIZ = [
+  [
+    "この説明を読んでも、使い方が（　）分からない。",
+    "さっぱり",
+    "きっぱり",
+    "ぱくぱく",
+    "ぱらぱら",
+    "「さっぱり＋否定」表示完全不懂。きっぱり常说态度或拒绝。"
+  ],
+  [
+    "彼女は曖昧な返事をせず、その誘いを（　）断った。",
+    "きっぱり",
+    "さっぱり",
+    "ぐっすり",
+    "ぱちぱち",
+    "「誘いをきっぱり断る」表示态度明确、断然拒绝。"
+  ],
+  [
+    "健康のため、彼はたばこを（　）やめた。",
+    "すっぱり",
+    "ぱくぱく",
+    "そわそわ",
+    "ぱんぱん",
+    "「すっぱりやめる」强调彻底中止。"
+  ],
+  [
+    "雨が（　）降り始めたが、まだ傘を差すほどではない。",
+    "ぱらぱら",
+    "ざあざあ",
+    "ぱちぱち",
+    "にこにこ",
+    "「まだ傘を差すほどではない」说明雨量小，ぱらぱら是零散地落。"
+  ],
+  [
+    "面接の順番が近づき、落ち着かなくて（　）している。",
+    "そわそわ",
+    "ぐっすり",
+    "ぱんぱん",
+    "さっぱり",
+    "「落ち着かない」对应坐立不安。"
+  ],
+  [
+    "子どもは疲れていたらしく、朝まで（　）眠った。",
+    "ぐっすり",
+    "じろじろ",
+    "ぱくぱく",
+    "うろうろ",
+    "「ぐっすり眠る」表示睡得沉。"
+  ],
+  [
+    "間違って別の資料を送ったことに気づき、（　）とした。",
+    "はっ",
+    "ぱくぱく",
+    "ざあざあ",
+    "ぱらぱら",
+    "「はっとする」表示猛然意识到或吃惊。这里空格后的「と」已经写在题干。"
+  ],
+  [
+    "赤ちゃんを起こさないように、ドアを（　）閉めた。",
+    "そっと",
+    "どっと",
+    "じろじろ",
+    "ぱんぱん",
+    "「起こさないように」说明动作要轻，和「そっと閉める」搭配。"
+  ]
+];
+
+  function pOnomatope() {
+    const questions = ONOMATOPE_QUIZ.map(([stem, answer, ...rest]) => {
+      const reason = rest.pop();
+      return { stem, answer, reason, options: E.shuffle([answer, ...rest]) };
+    });
+    let correct = 0, answered = 0;
+    $('#pbody').innerHTML = `
+      <div class="card">
+        <h2>拟声拟态词</h2>
+        <p>先记 <b>さっぱり分からない、きっぱり断る、すっぱりやめる</b>。三个词长得像，搭配的动作决定答案。</p>
+        <p class="muted sm">这份词表按 N1 语境与用法练习整理。目前没有完整逐年词汇统计可用来排名。</p>
+        <div class="row"><a class="btn" href="#onomatope-quiz">做 8 道语境题</a></div>
+      </div>
+      <div class="card">
+        <h2>按形态与搭配记</h2>
+        ${ONOMATOPE_GROUPS.map(([title, rule, words], i) => `<details class="fc-topic" ${i === 0 ? 'open' : ''}>
+          <summary><b>${esc(title)}</b><span>${words.length} 个词</span></summary>
+          <div class="fc-body"><p>${esc(rule)}</p>
+            ${words.map(([word, meaning, example, clue]) => `<div class="tip">
+              <h3 class="jp">${esc(word)} <small>${esc(meaning)}</small></h3>
+              <p class="jp">${esc(example)}</p><p class="muted sm">${esc(clue)}</p>
+            </div>`).join('')}
+          </div>
+        </details>`).join('')}
+        <p class="muted sm"><a href="https://kotoba.ninjal.ac.jp/digest/02/d-02-06/" target="_blank" rel="noopener">国立国语研究所：拟声拟态词的构成</a> · <a href="https://www2.ninjal.ac.jp/Onomatope/50_on/sappari.html" target="_blank" rel="noopener">さっぱり用例</a></p>
+      </div>
+      <div class="card" id="onomatope-quiz">
+        <div class="row between"><h2>语境自测</h2><span id="ono-score" class="muted" role="status">已答 0 / ${questions.length}</span></div>
+        ${questions.map((q, i) => `<div class="q" data-ono-question="${i}">
+          <p class="jp"><b>${i + 1}.</b> ${esc(q.stem)}</p>
+          <div class="row">${q.options.map((option, j) => `<button class="btn ghost sm jp" type="button" data-ono-option="${j}">${esc(option)}</button>`).join('')}</div>
+          <p data-ono-result class="muted" aria-live="polite" hidden></p>
+        </div>`).join('')}
+        <button id="ono-reset" type="button" class="btn ghost">重新测</button>
+      </div>`;
+    $$('#pbody [data-ono-question]').forEach(box => {
+      const q = questions[Number(box.dataset.onoQuestion)];
+      const buttons = box.querySelectorAll('[data-ono-option]');
+      buttons.forEach(button => button.onclick = () => {
+        const selected = q.options[Number(button.dataset.onoOption)];
+        const ok = selected === q.answer;
+        answered++;
+        if (ok) correct++;
+        buttons.forEach(b => { b.disabled = true; });
+        const result = box.querySelector('[data-ono-result]');
+        result.textContent = (ok ? '答对。' : '答案：' + q.answer + '。') + q.reason;
+        result.hidden = false;
+        $('#ono-score').textContent = `已答 ${answered} / ${questions.length} · 对 ${correct}`;
+      });
+    });
+    $('#ono-reset').onclick = () => { pOnomatope(); $('#onomatope-quiz').scrollIntoView(); };
+  }
+
   /* 12 月出题预测：出题者视角，按大题 */
   function pForecast() {
     const forecast = E.decemberForecast(), paper = window.PAPER_2612;
