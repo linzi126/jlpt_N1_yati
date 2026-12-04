@@ -1510,6 +1510,15 @@ ${lines}
   const T = () => window.TIPS;
 
   function gSprint110() {
+    const reading = [
+      ['問題8 短文', 4, 10, '一句定位主旨，优先看转折与通知要求。'],
+      ['問題9 中文', 9, 21, '题量最多。理由题找因果所在句，指代题回看前一句。'],
+      ['問題10 長文', 4, 12, '按题目定位段落；先做有明确证据的问。'],
+      ['問題11 統合理解', 2, 7, 'A、B 分开记立场，再核对共同点或分歧。'],
+      ['問題12 主張理解', 3, 10, '找贯穿全文的立场，警惕把让步或举例当结论。'],
+      ['問題13 情報検索', 2, 5, '先圈资格、时限、费用和例外，再查对应表格。'],
+    ];
+    const readingTotal = reading.reduce((sum, row) => sum + row[1], 0);
     const stats = secStats().filter(item => item.n > 0);
     const repair = stats.filter(item => item.n >= 5 && item.acc < 0.8)
       .sort((a, b) => (b.n - b.ok) - (a.n - a.ok) || a.acc - b.acc).slice(0, 3);
@@ -1534,6 +1543,19 @@ ${lines}
           <tr><th>100–110 分钟</th><td>回收标记题，补齐空格，按题号核对答题卡。平时读解偏慢，可把切换点提前 5 分钟。</td></tr>
           <tr><th>聴解约 55 分钟</th><td>跟录音节奏作答。按监考提示翻页。上一题没听清，先选最合理的就跟下一题。</td></tr>
         </tbody></table>
+      </div>
+      <div class="card">
+        <h2>读解题型与题量分布</h2>
+        <p><b>读解单独计 60/180，占总满分三分之一。</b>建议保护 65 分钟读解时间。下表以本站 24 题押题卷为例，实际考试题量以当场试卷为准。</p>
+        <div class="tbl-wrap"><table class="cheat">
+          <thead><tr><th scope="col">题型</th><th scope="col">题数</th><th scope="col">练习量折算</th><th scope="col">建议用时</th></tr></thead>
+          <tbody>${reading.map(([name, count, minutes]) => `<tr><th scope="row">${name}</th><td>${count}</td><td>${60 * count / readingTotal} / 60</td><td>${minutes} 分</td></tr>`).join('')}
+          <tr><th scope="row">合计</th><td>${readingTotal}</td><td>60 / 60</td><td>${reading.reduce((sum, row) => sum + row[2], 0)} 分</td></tr></tbody>
+        </table></div>
+        <p class="muted sm">练习量折算 = 题量比例 × 60，仅展示每类在模拟卷中的占比。官方未公布各题型的实际分值。</p>
+        <p><b>做题顺序</b> 先拿信息检索和短文的可定位题，再做题量最多的中文，给長文与主張理解合留约 22 分钟。</p>
+        ${reading.map(([name, , , tip]) => `<details class="fc-topic"><summary><b>${name} 解题要点</b></summary><div class="fc-body"><p>${tip}</p></div></details>`).join('')}
+        <p><a href="https://www.jlpt.jp/sp/e/guideline/testsections.html" target="_blank" rel="noopener">JLPT 官方题型</a></p>
       </div>
       <div class="card">
         <h2>优先拿哪些题</h2>
