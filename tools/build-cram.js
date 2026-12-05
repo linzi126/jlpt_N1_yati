@@ -98,14 +98,20 @@ ol,ul{padding-left:20px;margin:6px 0}li{margin:4px 0}.big{font-size:17px;font-we
 
 <section id="s0"><h2>① 考场策略（先看这个）</h2>
 <p class="big">言語知識・読解 110 分钟：读解的时间绝对不让给文法</p>
-<table><tr><th>顺序</th><th>部分</th><th>时间</th></tr>
-<tr><td>1</td><td>文字词汇 問題1–4</td><td>12 分</td></tr>
-<tr><td>2</td><td>文法 問題5–7（每题 45 秒）</td><td>13 分</td></tr>
-<tr><td>3</td><td>情報検索（最容易得分）</td><td>6 分</td></tr>
-<tr><td>4</td><td>短文 → 中文 → 統合</td><td>约 50 分</td></tr>
-<tr><td>5</td><td>長文・主張理解</td><td>剩余时间</td></tr>
-<tr><td>6</td><td>没做的全部涂上，一题不空</td><td>最后 3 分</td></tr></table>
-<h3>文法三步（每题 45 秒，选完不回头改）</h3>
+<p>记住 4 个数字：<b>12・25・30・35</b>（12 分做完词汇 · 25 分做完排序 · 30 分争取进读解 · 35 分必须进读解）</p>
+<table><tr><th>第几分</th><th>部分</th><th>题号</th><th>题数</th></tr>
+<tr><td>0–12</td><td>文字・語彙 問題1–4</td><td>1–25</td><td>25</td></tr>
+<tr><td>12–19</td><td>文法形式 問題5（每题约 40 秒）</td><td>26–35</td><td>10</td></tr>
+<tr><td>19–25</td><td>並べ替え 問題6（单题最多 90 秒）</td><td>36–40</td><td>5</td></tr>
+<tr><td>25–30</td><td>文章の文法 問題7</td><td>41–44</td><td>4</td></tr>
+<tr><td>30–35</td><td>情報検索 問題13</td><td>65–66</td><td>2</td></tr>
+<tr><td>35–47</td><td>短文 問題8</td><td>45–48</td><td>4</td></tr>
+<tr><td>47–67</td><td>中文 問題9（3 篇，每篇 6–7 分）</td><td>49–56</td><td>8</td></tr>
+<tr><td>67–79</td><td>長文 問題10</td><td>57–59</td><td>3</td></tr>
+<tr><td>79–89</td><td>統合理解 問題11</td><td>60–61</td><td>2</td></tr>
+<tr><td>89–103</td><td>主張理解 問題12</td><td>62–64</td><td>3</td></tr>
+<tr><td>103–110</td><td>补漏、核对答题卡</td><td>—</td><td>—</td></tr></table>
+<h3>文法三步（每题约 40 秒，选完不回头改）</h3>
 <ol><li>看空格前的形式（名词 / 辞书形 / て形 / た形），排除接不上的</li><li>看前后是顺接还是逆接、正面还是负面</li><li>选一个就走，超时先跳过，最后统一猜</li></ol>
 <p class="muted">每做完一个大题就涂一次答题卡。答错不扣分，空着一定是 0 分。三科各 ≥19、总分 ≥100 才合格。</p></section>
 
@@ -147,7 +153,7 @@ ${BUNMATSU.map(b => `<div class="g"><b class="jp">${esc(b[0])}</b><div class="m"
 
 <section id="s7"><h2>⑧ 读解：7 条做法</h2>
 <ol>${READ.map(r => `<li><b>${esc(r[0])}</b>：${esc(r[1])}</li>`).join('')}</ol>
-<p class="muted">推荐顺序：情報検索 → 短文 → 中文 → 統合 → 長文 → 主張（最难的放最后）。</p></section>
+<p class="muted">推荐顺序：情報検索 → 短文 → 中文 → 長文 → 統合 → 主張（最难的放最后）。</p></section>
 
 <section id="s8"><h2>⑨ 听解：5 条做法</h2>
 <ol>${LISTEN.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
