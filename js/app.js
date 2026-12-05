@@ -2168,6 +2168,9 @@ ${lines}
     window.history.replaceState(null, '', location.pathname + location.search);
     start = 'home';
   }
+  const goHash = () => { const m = /^#go=([a-z0-9]+(?::[a-z0-9]+)?)$/i.exec(location.hash); if (m) window.history.replaceState(null, '', location.pathname + location.search); return m && m[1]; };
+  start = goHash() || start;
+  window.addEventListener('hashchange', () => { const g = goHash(); if (g) show(g); });
   show(start);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

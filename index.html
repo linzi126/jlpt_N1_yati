@@ -43,6 +43,14 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--
 nav.bottom button,nav.bottom a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:none;border:0;color:var(--muted);font:inherit;font-size:12px;text-decoration:none;border-top:2px solid transparent;cursor:pointer}
 nav.bottom .ic{font-size:20px;line-height:1.2}nav.bottom .on{color:var(--acc);border-top-color:var(--acc)}
 .chk li{list-style:none;margin-left:-20px;padding:4px 0}
+.qz{border-top:1px solid var(--line);padding:12px 0}
+.stem{font-family:var(--jp);font-size:16.5px;margin:6px 0}
+.opt{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-family:var(--jp);cursor:pointer}
+.opt.right{background:var(--oks);border-color:var(--ok);font-weight:700}.opt.wrong{background:var(--accs);border-color:var(--acc);text-decoration:line-through}
+.qz .ex{display:none;background:var(--soft);border-radius:8px;padding:8px 10px;font-size:14.5px;margin-top:6px}.qz.done .ex{display:block}
+.score{position:sticky;top:0;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:700}
+.score button{font:inherit;font-size:13px;font-weight:400;padding:4px 10px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+.fam td:first-child{width:30%;font-weight:700;word-break:keep-all}.fam td{font-size:14px}
 </style>
 </head>
 <body>
@@ -278,9 +286,47 @@ nav.bottom .ic{font-size:20px;line-height:1.2}nav.bottom .on{color:var(--acc);bo
   <p class="muted">按出现频率排的复习优先级，不是命中保证。明天能多拿的分，主要靠「考场」页里的做法。</p>
 </section>
 <section>
+  <h2>必考速查（原 App 里的内容，直接打开）</h2>
+  <a class="btn ghost" href="app.html#go=review:cheat">📋 速查表：敬语（尊敬语・谦让语）・易混句型・接续词</a>
+  <a class="btn ghost" href="app.html#go=predict:onomatope">🔊 拟声拟态词</a>
+  <a class="btn ghost" href="app.html#go=predict:rapid">⚡ 文法速背（含敬语与句末语气小测）</a>
+  <a class="btn ghost" href="app.html#go=predict:vocab">🈶 文字词汇（读音・言い換え・用法）</a>
+  <a class="btn ghost" href="app.html#go=guide:vg">📘 各大题怎么做 · 敬语对照 · 易混句型</a>
+</section>
+<section>
   <h2>其他功能</h2>
   <p class="muted">练习、押题清单、错题追踪等原来的功能都还在，已经收起来，需要时再打开。你的学习记录都保留着。</p>
   <a class="btn ghost" href="app.html">打开全部功能</a>
+</section>
+</div>
+
+<!-- ================= 自测 ================= -->
+<div class="tab" id="t-quiz">
+<section>
+  <h2>从 2025 年 7 月错题拓展：同类句型</h2>
+  <p class="muted">每一行是你那场错的（或考到的）句型，右边是同类、容易混的说法。明天换个说法考，也能认出来。</p>
+  <table class="fam">
+    <tr><th>考过的</th><th>同类・易混</th></tr>
+    <tr><td class="jp">26 ～てまで</td><td><span class="jp">～までして</span>＝不惜…也要；<span class="jp">～までもない</span>＝没必要…；<span class="jp">～までだ</span>＝大不了…就是了</td></tr>
+    <tr><td class="jp">27 ～にあっても</td><td><span class="jp">～にあって</span>＝处于…（时代、立场）；<span class="jp">～に際して</span>＝在…之际（只接事件）；<span class="jp">～につけ</span>＝每当…</td></tr>
+    <tr><td class="jp">28 ～だろうが～だろうが</td><td><span class="jp">～であれ～であれ／～にしろ～にしろ</span>＝无论A还是B；⚠ <span class="jp">～といい～といい</span>＝A也好B也好（后接<b>评价</b>）；<span class="jp">～やら～やら</span>＝又…又…（列举）</td></tr>
+    <tr><td class="jp">29 ～時に限って</td><td><span class="jp">に限って</span>＝偏偏；<span class="jp">に限らず</span>＝不仅；<span class="jp">を限りに</span>＝以…为限；<span class="jp">限りでは</span>＝就…范围而言</td></tr>
+    <tr><td class="jp">30 ～としながらも</td><td>逆接家族：<span class="jp">ながらも・とはいえ・ものの・にもかかわらず</span>。「～を題材とする」＝以…为题材</td></tr>
+    <tr><td class="jp">31 ～ほどではないものの</td><td><span class="jp">～ほどではない</span>＝没到…的程度；<span class="jp">～ほどのことではない／～までもない</span>＝不至于；⚠ <span class="jp">～に越したことはない</span>＝最好是…</td></tr>
+    <tr><td class="jp">32 ～ようとはしなかった</td><td><span class="jp">～ようとしない</span>＝（别人）不肯；<span class="jp">～まいとする</span>＝努力不…；<span class="jp">～ようにも～ない</span>＝想…也不能。「決して」后面<b>一定是否定</b></td></tr>
+    <tr><td class="jp">33 ～て参ります</td><td>谦让：<span class="jp">参る・伺う・申す・いたす・拝見する・存じる・お～する</span>；尊敬：<span class="jp">いらっしゃる・おっしゃる・なさる・ご覧になる・お～になる</span></td></tr>
+    <tr><td class="jp">34 ～ていたかもしれない</td><td>对过去的假设：<span class="jp">～ば…ていたかもしれない／ていたに違いない／ていたはずだ</span>；遗憾：<span class="jp">～ばよかった（のに）</span></td></tr>
+    <tr><td class="jp">35 ～ずに済むわけがない</td><td><span class="jp">～ずに済む</span>＝不用…就解决；<span class="jp">～ずには済まない／ないでは済まない</span>＝不…不行；<span class="jp">わけがない</span>＝不可能；<span class="jp">わけにはいかない</span>＝不能（情理上）；<span class="jp">わけではない</span>＝并非</td></tr>
+    <tr><td class="jp">42–44 文章の文法</td><td><span class="jp">～ものなのだ</span>＝本来就是…（一般规律）；<span class="jp">～ためには</span>＝为了…（后接必要条件）；<span class="jp">～にほかならない</span>＝正是…（作者下结论）</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>自我测验 29 题（原创，仿 2025 年 7 月考法）</h2>
+  <p class="muted">点一个选项就会显示对错和解析。做过的记录会保留，可以随时重做。最下面有答案一览。</p>
+  <div class="score"><span id="qzs"></span><button type="button" id="qzAll">显示全部答案</button><button type="button" id="qzReset">重做</button></div>
+  <div id="qz"></div>
+  <details style="margin-top:12px"><summary><b>答案一览</b></summary><p class="jp" id="qzKey"></p></details>
 </section>
 </div>
 
@@ -289,6 +335,7 @@ nav.bottom .ic{font-size:20px;line-height:1.2}nav.bottom .on{color:var(--acc);bo
 <nav class="bottom">
   <button data-t="t-plan" class="on"><span class="ic">🕘</span>考场</button>
   <button data-t="t-wrong"><span class="ic">❌</span>错题复盘</button>
+  <button data-t="t-quiz"><span class="ic">✍️</span>自测</button>
   <button data-t="t-cram"><span class="ic">📖</span>速览</button>
 </nav>
 <script>
@@ -307,6 +354,75 @@ nav.bottom .ic{font-size:20px;line-height:1.2}nav.bottom .on{color:var(--acc);bo
   var t = new Date('2026-12-06T00:00:00+08:00') - new Date();
   if (t > 0) document.getElementById('cd').textContent = '明天开考 · 言語知識・読解 110 分 ＋ 聴解 约 55 分 · 开考时间以准考证为准';
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () {});
+})();
+</script>
+<script>
+(function () {
+  var SEC = { g: '一、文法形式（仿 問題5）', b: '二、文章の文法（仿 問題7）', n: '三、並べ替え（仿 問題6，答 ★ 那一格）', u: '四、用法（仿 問題4，选用法正确的句子）', p: '五、言い換え（仿 問題3，选意思最接近的）' };
+  var Q = [
+    { s: 'g', src: '拓展 26 てまで', q: '借金をして（　　）海外旅行に行きたいとは思わない。', o: ['こそ', 'まで', 'ほど', 'ばかり'], a: 1, ex: '「付出的代价＋てまで」＝不惜…也要，后面常接否定评价。こそ 是强调，ほど 不接て形，ばかり 是“光是”，都不能表示“不惜”。' },
+    { s: 'g', src: '拓展 27 にあっても', q: 'どんなに厳しい状況（　　）、彼女は笑顔を忘れなかった。', o: ['にとっても', 'に際しても', 'にあっても', 'につけても'], a: 2, ex: '「状況・時代＋にあっても」＝即使处于…也。に際して 只接“事件、时机”（入学に際して），にとって 是“对…来说”，につけ 是“每当”。' },
+    { s: 'g', src: '拓展 28 だろうが', q: '子ども（　　）大人（　　）、ルールは守らなければならない。', o: ['といい／といい', 'であれ／であれ', 'やら／やら', 'につけ／につけ'], a: 1, ex: 'であれ～であれ＝无论A还是B（＝だろうが～だろうが）。といい～といい 后面接对某物的评价（味といい値段といい最高だ）；やら～やら 是列举；につけ～につけ 接动词或形容词（良きにつけ悪しきにつけ）。' },
+    { s: 'g', src: '拓展 29 に限って', q: '傘を持っていない日（　　）、雨が降る。', o: ['に限らず', 'を限りに', '限りでは', 'に限って'], a: 3, ex: 'に限って＝偏偏在…的时候（带抱怨）。に限らず＝不仅；を限りに＝以…为限（今日を限りに辞める）；限りでは＝就…范围来说。' },
+    { s: 'g', src: '拓展 30 としながらも', q: 'この小説は実際の事件を題材（　　）、登場人物はすべて架空である。', o: ['にしたがって', 'としながらも', 'とあいまって', 'をめぐって'], a: 1, ex: '「題材とする」＋逆接「ながらも」：虽以真实事件为题材，但人物是虚构的。前后是转折，只有 2 是逆接。' },
+    { s: 'g', src: '拓展 31 ほどではない', q: '熱は下がったので、仕事を休む（　　）が、まだ少し体がだるい。', o: ['よりほかない', 'に越したことはない', 'ほどではない', 'にほかならない'], a: 2, ex: '“退烧了”→没严重到要请假（ほどではない），“但还有点乏”。よりほかない＝只好；に越したことはない＝最好是；にほかならない＝正是，都和“退烧了”的语气对不上。' },
+    { s: 'g', src: '拓展 32 ようとしない', q: '家族が何度説得しても、父は手術を受け（　　）。', o: ['ざるをえなかった', 'ようとしなかった', 'ずにはいられなかった', 'ないではすまなかった'], a: 1, ex: '「何度説得しても」（怎么劝都…）→ 结果是不肯。描述别人的拒绝意志 → ようとしなかった。其余三个都是“不得不做／忍不住做”，意思相反。' },
+    { s: 'g', src: '拓展 32 決して', q: '彼女は自分の失敗を決して人のせいに（　　）。', o: ['しようとはしなかった', 'しないではいられなかった', 'するしかなかった', 'せずにはおかなかった'], a: 0, ex: '「決して」后面必须是否定意义。2 和 4 虽然有「ない・ず」，意思却是“忍不住做／一定要做”，是肯定；只有 1 是真正的否定。' },
+    { s: 'g', src: '拓展 33 敬语', q: '（会社の説明会で）本日は弊社の新製品について、私からご説明（　　）。', o: ['なさいます', 'くださいます', 'いたします', 'いらっしゃいます'], a: 2, ex: '说明的是“我”（自己方）→ 谦让语「ご～いたします」。なさる・くださる・いらっしゃる 都是抬高对方的尊敬语。' },
+    { s: 'g', src: '拓展 33 敬语', q: '（店員が客に）資料は受付で（　　）ので、お帰りの際にお受け取りください。', o: ['お渡しになっております', '渡していらっしゃいます', 'お渡しくださいます', 'お渡ししております'], a: 3, ex: '“递交资料”的是店方（自己方）→ 谦让「お～する」：お渡ししております。お～になる 是尊敬语，用在自己身上就错了。' },
+    { s: 'g', src: '拓展 33 敬语', q: '（学生が先生に）先生、その本はもう（　　）か。', o: ['ご覧になりました', '拝見しました', 'お見えになりました', '見ていただきました'], a: 0, ex: '看书的是先生（对方）→ 尊敬语「ご覧になる」。拝見する 是自己看（谦让）；お見えになる＝“来”的尊敬语，不是“看”。' },
+    { s: 'g', src: '拓展 34 ていたかもしれない', q: 'あのとき彼に相談していれば、結果は違って（　　）。', o: ['いるかもしれない', 'いたかもしれない', 'いくかもしれない', 'くるかもしれない'], a: 1, ex: '「～ていれば」是对过去的假设（当时如果…）→ 结果也用过去：違っていたかもしれない。其余是现在或将来，对不上。' },
+    { s: 'g', src: '拓展 35 ずに済む', q: 'あれほど大きなミスをしたのだから、謝ら（　　）。', o: ['ないわけではない', 'ないものでもない', 'ずに済むわけがない', 'ずにはおかない'], a: 2, ex: '犯了那么大的错 → 不道歉就了事是不可能的：ずに済むわけがない。ないわけではない＝并非不…；ないものでもない＝也不是不能…；ずにはおかない 主语一般是事物（～させずにはおかない）。' },
+    { s: 'g', src: '拓展 35 わけ', q: '明日は大事な試験だから、今夜は遊んでいる（　　）。', o: ['わけがない', 'ことはない', 'わけではない', 'わけにはいかない'], a: 3, ex: '从情理上“不能玩” → わけにはいかない。わけがない＝不可能（推断）；ことはない＝没必要；わけではない＝并非。' },
+    { s: 'b', src: '拓展 42 ものなのだ', q: '人は誰でも、初めから上手にできるわけではない。何度も失敗しながら覚えていく（　　）。', o: ['ものか', 'ものの', 'ものなのだ', 'ものを'], a: 2, ex: '在说一般规律“人本来就是这样学会的”→ ものなのだ。ものか＝哪能（反问否定）；ものの＝虽然（后面还要接句子）；ものを＝本来…却（埋怨）。' },
+    { s: 'b', src: '拓展 43 ためには', q: 'この問題を（　　）、まず基本的な考え方を理解しておく必要がある。', o: ['解いたあげく', '解くためには', '解くどころか', '解いたところで'], a: 1, ex: '后面是「必要がある」（必要条件）→ 前面是目的「ためには」。あげく＝最终（不好的结果）；どころか＝别说…；たところで＝即使…也没用。' },
+    { s: 'b', src: '拓展 44 文末判断', q: '問題を先送りにするのは、解決ではなく、逃避（　　）。', o: ['にかかわらず', 'をおいて', 'に先立って', 'にほかならない'], a: 3, ex: '作者下结论“那不是解决，正是逃避”→ にほかならない（正是…）。其余三个后面都要接句子，不能放在句末。' },
+    { s: 'n', src: '拓展 37–40', q: '彼の話は、＿＿ ＿＿ ★ ＿＿、聞いていて面白い。', o: ['経験した', 'ことだけに', '本人が', '実際に'], a: 0, ex: '正确语序 3→4→1→2：本人が 実際に 経験した ことだけに（正因为是本人亲身经历的）。★ 在第 3 格 → 1「経験した」。' },
+    { s: 'n', src: '拓展 37–40 ＋ 26', q: '好きなことを＿＿ ＿＿ ★ ＿＿ 意味がない。', o: ['まで', 'しても', '我慢して', '節約'], a: 3, ex: '正确语序 3→1→4→2：我慢して まで 節約 しても（不惜忍着不做喜欢的事来省钱也没有意义）。先拼固定块「てまで」，★ 在第 3 格 → 4「節約」。' },
+    { s: 'n', src: '拓展 37–40 ＋ 27', q: 'どんなに＿＿ ★ ＿＿ ＿＿、約束は守るべきだ。', o: ['あっても', '状況', '忙しい', 'に'], a: 1, ex: '正确语序 3→2→4→1：忙しい 状況 に あっても。先拼固定块「にあっても」，★ 在第 2 格 → 2「状況」。注意★不一定在第 3 格。' },
+    { s: 'u', src: '拓展 20–25 用法', q: '見合わせる', o: ['駅で友達と見合わせて、一緒に映画を見に行った。', 'この服とこの靴はよく見合わせている。', '強風のため、電車は運転を見合わせている。', '先生に作文の間違いを見合わせてもらった。'], a: 2, ex: '見合わせる＝暂缓、暂停（運転・出発を見合わせる）。1 是「待ち合わせる」，2 是「似合う・釣り合う」，4 是「見てもらう・直してもらう」。' },
+    { s: 'u', src: '拓展 20–25 用法', q: '携わる', o: ['旅行にはいつもカメラを携わっている。', '彼は30年間、新薬の開発に携わってきた。', 'この町は美しい自然に携わっている。', '友達の意見に携わって、計画を変えた。'], a: 1, ex: '携わる＝从事（「仕事・開発に携わる」）。1 应为「携える」（携带），3 应为「恵まれる」，4 应为「従う」。' },
+    { s: 'u', src: '拓展 20–25 用法', q: '打開', o: ['新しい店が駅前に打開した。', '箱を打開して中身を確かめた。', '窓を打開して部屋の空気を入れ替えた。', '行き詰まった交渉を打開するため、両国は話し合いを続けている。'], a: 3, ex: '打開＝打开（僵局、困境），搭配「状況・局面・行き詰まりを打開する」。1 是「開店」，2、3 是「開ける」。用法题看搭配，不看字面意思。' },
+    { s: 'u', src: '拓展 20–25 用法', q: 'ひたむき', o: ['彼女のひたむきな努力が、ついに実を結んだ。', 'ひたむきな天気が続いて、洗濯物がよく乾く。', 'この料理はひたむきな味がする。', 'ひたむきな値段で、誰でも買える。'], a: 0, ex: 'ひたむき＝一心一意（只形容人的态度、努力）。和 2025 年 7 月考的「まろやか」（只用于味道）一样，这类词的使用范围很窄。' },
+    { s: 'p', src: '拓展 17・19 言い換え', q: '彼は<u>おもむろに</u>立ち上がった。', o: ['急に', 'ゆっくりと', '黙って', '怒って'], a: 1, ex: 'おもむろに＝缓缓地、慢慢地。最常见的陷阱就是「急に」（意思正好相反）。' },
+    { s: 'p', src: '拓展 17・19 言い換え', q: '参加者の意見は<u>まちまちだった</u>。', o: ['だいたい同じだった', 'はっきりしなかった', '人によって違っていた', '少なかった'], a: 2, ex: 'まちまち＝各不相同、因人而异。' },
+    { s: 'p', src: '拓展 17・19 言い換え', q: 'その件は<u>とうに</u>解決している。', o: ['ずっと前に', 'もうすぐ', 'やっと', 'たぶん'], a: 0, ex: 'とうに＝早就（＝とっくに）。' },
+    { s: 'p', src: '拓展 17・19 言い換え', q: 'この歌の歌詞は<u>うろ覚えだ</u>。', o: ['何度も聞いている', 'はっきり覚えていない', 'とても気に入っている', '昔はやっていた'], a: 1, ex: 'うろ覚え＝记得不清楚、模模糊糊。' },
+    { s: 'p', src: '拓展 17・19 言い換え', q: '彼の言い分は<u>もっともだ</u>。', o: ['わがままだ', 'わかりにくい', '当然だ', '長すぎる'], a: 2, ex: 'もっともだ＝有道理、理所当然。' }
+  ];
+  var picks = {}, showAll = false;
+  try { picks = JSON.parse(localStorage.getItem('n1_selftest') || '{}') || {}; } catch (e) { picks = {}; }
+  function save() { try { localStorage.setItem('n1_selftest', JSON.stringify(picks)); } catch (e) {} }
+  function render() {
+    var h = '', last = '', done = 0, ok = 0;
+    for (var i = 0; i < Q.length; i++) {
+      var q = Q[i], p = picks[i], has = typeof p === 'number', rev = has || showAll;
+      if (q.s !== last) { h += '<h3>' + SEC[q.s] + '</h3>'; last = q.s; }
+      if (has) { done++; if (p === q.a) ok++; }
+      h += '<div class="qz' + (rev ? ' done' : '') + '"><div class="qh"><span class="qn">' + (i + 1) + '</span><span class="tag">' + q.src + '</span>' +
+        (has ? (p === q.a ? '<span class="tag r">对</span>' : '<span class="tag w">错</span>') : '') + '</div><div class="stem">' + q.q + '</div>';
+      for (var j = 0; j < q.o.length; j++) {
+        var c = 'opt';
+        if (rev && j === q.a) c += ' right'; else if (has && j === p) c += ' wrong';
+        h += '<button type="button" class="' + c + '" data-i="' + i + '" data-j="' + j + '"' + (has ? ' disabled' : '') + '>' + (j + 1) + '. ' + q.o[j] + '</button>';
+      }
+      h += '<div class="ex"><b>答案 ' + (q.a + 1) + '</b>　' + q.ex + '</div></div>';
+    }
+    document.getElementById('qz').innerHTML = h;
+    document.getElementById('qzs').textContent = '已做 ' + done + ' / ' + Q.length + ' · 答对 ' + ok;
+    document.getElementById('qzAll').textContent = showAll ? '隐藏未做题的答案' : '显示全部答案';
+  }
+  var key = [];
+  for (var k = 0; k < Q.length; k++) key.push((k + 1) + '→' + (Q[k].a + 1));
+  document.getElementById('qzKey').textContent = key.join('　');
+  document.getElementById('qz').onclick = function (e) {
+    var b = e.target.closest && e.target.closest('button.opt');
+    if (!b || b.disabled) return;
+    picks[+b.getAttribute('data-i')] = +b.getAttribute('data-j'); save(); render();
+  };
+  document.getElementById('qzAll').onclick = function () { showAll = !showAll; render(); };
+  document.getElementById('qzReset').onclick = function () { if (confirm('清空自测记录，重新做？')) { picks = {}; showAll = false; save(); render(); } };
+  render();
 })();
 </script>
 </body>
