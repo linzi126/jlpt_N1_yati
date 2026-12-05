@@ -22,7 +22,6 @@
   let qstats = E.load('qstats', {});
   let fixed = E.load('fixed', {});
   let wrongLog = E.load('wrongLog', []);
-  let sprint = E.load('sprint', {});
   let passIn = E.load('passIn', { lk: null, lkN: 40, rd: 60, rdN: 30, ls: 60, lsN: 30, adjust: 0, sigma0: 4 });
   const saveProgress = () => { E.save('wrong', wrong); E.save('qstats', qstats); E.save('fixed', fixed); E.save('srs', srs); };
   const record = (key, ok, g) => {
@@ -115,65 +114,29 @@
 
   /* ================= 冲刺（首页） ================= */
   function renderHome() {
-    const today = E.today(), dl = E.daysLeft();
-    const day = window.SPRINT.find(d => d.d === today) || window.SPRINT.find(d => d.d > today) || window.SPRINT[window.SPRINT.length - 1];
-    const done = sprint[day.d] || [];
-    const sim = E.simulatePass(passSecs(), { adjust: passIn.adjust, sigma0: passIn.sigma0, trials: 6000 });
-    const q = E.reviewQueue(srs, mastered, wrong), tc = trackCounts();
-    const cs = coreStats();
+    const diagnostic = E.load('sprintDiagnostic', null);
+    const labels = [['词汇', 25], ['文法', 19], ['读解', 22]];
     $('#tab-home').innerHTML = `
-    <div class="hero">
-      <div class="hero-d"><span>距离考试</span><b>${dl}</b><span>天</span></div>
-      <div class="hero-r"><div class="muted">12月6日（日）JLPT N1</div><div>估计合格概率 <b>${pct(sim.pPass)}</b></div><div class="muted">期望总分 ${sim.expTotal.toFixed(0)} / 180</div></div>
-    </div>
-
-    <div class="card">
-      <button type="button" class="act-btn primary" data-go="guide:sprint110"><b>考前一天 · 110 分冲刺</b><span>先拿稳分，按时间止损，查最值得补的题型</span></button>
-    </div>
-    <div class="card today">
-      <div class="today-h"><div><span class="tag accent">${day.d === today ? '今天' : day.d.slice(5).replace('-', '/')}</span> <b>${esc(day.title)}</b></div><span class="muted">${done.length}/${day.tasks.length}</span></div>
-      <div class="muted">目标：${esc(day.goal)}</div>
-      <div class="prog"><i style="width:${day.tasks.length ? done.length / day.tasks.length * 100 : 0}%"></i></div>
-      <ul class="tasks">${day.tasks.map((t, i) => `<li class="${done.includes(i) ? 'done' : ''}">
-        <label><input type="checkbox" data-task="${i}" ${done.includes(i) ? 'checked' : ''}><span>${esc(t.t)}</span></label>
-        ${t.act ? `<button class="btn sm" data-act="${t.act}">开始</button>` : t.go ? `<button class="btn ghost sm" data-go="${t.go}">去看</button>` : ''}</li>`).join('')}</ul>
-    </div>
-
-    <div class="card diag">
-      <h2>先做一次官方题限时诊断</h2>
-      <p class="muted sm">本系统的押题和题库只能当复习清单，判断能不能过线，要看真题难度下的限时成绩。用 JLPT 官方的《公式問題集》或一套没做过的完整模拟，按考试时间做：<b>言語知識・読解 110 分钟 + 聴解约 55 分钟</b>。三科分别记下正确率、耗时和错因。</p>
-      <ul class="sm">
-        <li>读解有题来不及看 → 优先练限时和取舍（「对策 → 读解」+ 押题卷）</li>
-        <li>聴解最弱 → 优先做一整套完整的听解（本系统只有即時応答一种题型）</li>
-        <li>文法错得多 → 「押题 → 必考清单」里没过关的考点，隔天换题再测</li>
-        <li>N1 要同时满足总分 ≥100 和三科各 ≥19，本系统的线性估分只能当参考</li>
-      </ul>
-      <div class="row"><a class="btn ghost sm" href="https://www.jlpt.jp/samples/forlearners.html" target="_blank" rel="noopener">JLPT 官方样题与问题集</a><button class="btn sm" data-go="guide:pass">填写诊断结果</button></div>
-    </div>
-
-    <div class="grid4">
-      <a class="kpi" href="#" data-go="review:today"><span>今日复习</span><b>${q.due.length + q.fresh.length}</b><small>张卡片</small></a>
-      <a class="kpi" href="#" data-go="review:track"><span>待重测错题</span><b>${tc.retest}</b><small>已移出 ${tc.done}</small></a>
-      <a class="kpi" href="#" data-go="predict:core"><span>必考考点过关</span><b>${cs.pass}/${cs.total}</b><small>未过关 ${cs.fail} · 未测 ${cs.todo}</small></a>
-      <a class="kpi" href="#" data-go="predict:vocab"><span>必背词汇过关</span><b>${vocabStats().pass}/${vocabStats().total}</b><small>未过关 ${vocabStats().fail} · 未测 ${vocabStats().todo}</small></a>
-    </div>
-
-    <div class="card">
-      <h2>冲刺时间线</h2>
-      <ol class="timeline">${window.SPRINT.map(d => { const n = (sprint[d.d] || []).length, st = d.d < today ? 'past' : d.d === today ? 'now' : ''; return `<li class="${st}"><span class="tl-d">${d.d.slice(5).replace('-', '/')}</span><div><b>${esc(d.title)}</b> <span class="muted">${esc(d.goal)}</span>${n ? ` <span class="tag ok">✓ ${n}/${d.tasks.length}</span>` : ''}</div></li>`; }).join('')}</ol>
-    </div>
-
-    ${coreCard(cs)}`;
-    bindCoreBtns('#tab-home');
-    $$('#tab-home [data-task]').forEach(c => c.onchange = () => {
-      const arr = new Set(sprint[day.d] || []); c.checked ? arr.add(+c.dataset.task) : arr.delete(+c.dataset.task);
-      sprint[day.d] = [...arr]; E.save('sprint', sprint); renderHome();
-    });
-    $$('#tab-home [data-act]').forEach(b => b.onclick = () => {
-      const i = +b.closest('li').querySelector('[data-task]').dataset.task, arr = new Set(sprint[day.d] || []); arr.add(i); sprint[day.d] = [...arr]; E.save('sprint', sprint);
-      runAct(b.dataset.act);
-    });
-    bindGo('#tab-home'); bindG('#tab-home'); bindMastered('#tab-home');
+      <div class="card">
+        <h2>考前半天 · 笔试冲刺</h2>
+        <p><b>先补文法，再稳读解，最后回收词汇错题。</b>今天练能迁移到新题的判断方法：接续、原文证据、固定搭配。</p>
+        ${Array.isArray(diagnostic) && diagnostic.length === 3 ? `<div class="row">${labels.map(([label, total], i) => `<span class="tag ${i === 1 ? 'warn' : ''}">${label} ${esc(diagnostic[i])}/${total}</span>`).join('')}</div><p class="muted sm">12 月 5 日 · 2025 年 7 月练习结果</p>` : ''}
+        <div class="row"><button type="button" class="btn" data-go="predict:rapid">开始速背与测验</button><button type="button" class="btn ghost" data-go="guide:sprint110">考场时间表</button></div>
+      </div>
+      <div class="card">
+        <h2>剩余 150 分钟这样用</h2>
+        <div class="tip"><h3>70 分钟 · 文法</h3><p>25 分钟背 6 个历史频次候选，20 分钟辨接续、语气和授受，25 分钟做新题并回看错因。练到能说出「为什么排除另外几个选项」。</p><button type="button" class="btn ghost sm" data-go="predict:rapid">打开文法速背</button></div>
+        <div class="tip"><h3>40 分钟 · 读解</h3><p>25 分钟限时做信息检索、短文和一篇中文。剩下 15 分钟只回看误选项：是哪句证据、哪个主体、哪条条件不对。</p><button type="button" class="btn ghost sm" data-act="only:reading,longread">做读解专项</button></div>
+        <div class="tip"><h3>25 分钟 · 词汇</h3><p>先重做词汇错题，再背「词＋动词或助词」，例如 見込みがある、暗礁に乗り上げる。读音只复盘曾混淆的长音、促音和浊音。</p><button type="button" class="btn ghost sm" data-go="review:track">打开错题追踪</button></div>
+        <div class="tip"><h3>15 分钟 · 收尾</h3><p>遮住答案回忆易混句型和三条读解提醒；确认准考证和路线。今晚留足睡眠。只剩 90 分钟就按文法 45、读解 25、词汇 15、收尾 5 分钟走。</p></div>
+      </div>
+      <div class="card">
+        <h2>明天记住三个节点</h2>
+        <p><b>35 分钟切读解 · 100 分钟开始查漏 · 110 分钟交卷。</b>词汇文法卡住就标记，别挤掉读解时间；读解先拿信息检索和有明确证据的题。</p>
+        <a href="#" data-go="guide:sprint110">查看完整对策与读解分布 →</a>
+      </div>`;
+    bindGo('#tab-home');
+    $$('#tab-home [data-act]').forEach(button => button.onclick = () => runAct(button.dataset.act));
   }
 
   /* ---------- 必考 32 考点过关 ---------- */
@@ -223,12 +186,46 @@
   }
 
   /* ================= 押题 ================= */
-  let pSub = 'forecast', pFilter = { q: '', hideDone: false };
+  let pSub = 'rapid', pFilter = { q: '', hideDone: false };
   function renderPredict() {
-    $('#tab-predict').innerHTML = subtabs(pSub, [['forecast', '12月预测'], ['core', '必考清单'], ['grammar', '文法分层'], ['vocab', '文字词汇'], ['onomatope', '拟声拟态词'], ['reading', '读解'], ['listening', '听解'], ['model', '模型说明']]) + '<div id="pbody"></div>';
+    $('#tab-predict').innerHTML = subtabs(pSub, [['rapid', '考前速背'], ['forecast', '12月预测'], ['core', '考点清单'], ['vocab', '文字词汇'], ['reading', '读解'], ['onomatope', '拟声拟态词'], ['grammar', '文法分层'], ['listening', '听解'], ['model', '模型说明']]) + '<div id="pbody"></div>';
     bindSub('#tab-predict', s => { pSub = s; renderPredict(); });
-    ({ forecast: pForecast, core: pCore, grammar: pGrammar, vocab: pVocab, onomatope: pOnomatope, reading: pReading, listening: pListening, model: pModel })[pSub]();
+    ({ rapid: pRapid, forecast: pForecast, core: pCore, grammar: pGrammar, vocab: pVocab, onomatope: pOnomatope, reading: pReading, listening: pListening, model: pModel })[pSub]();
   }
+  function pRapid() {
+    const f = E.decemberForecast();
+    const picks = f.rank.slice(0, 6);
+    const focus = ['bunmatsu', 'keigo', 'jujyu', 'bunmyaku']
+      .map(id => f.categories.find(g => g.id === id)).filter(Boolean);
+    const contrast = [
+      ['原因・转折', 'とあって＝因为特殊情况；とはいえ＝虽说如此；としても＝即使。', 'とあって 后常接实际结果，とはいえ 后要有转折。'],
+      ['否定的方向', 'ようがない＝没办法做；わけがない＝不可能；わけではない＝并非。', '没联系方式 → 連絡しようがない。证据表明不可能 → わけがない。'],
+      ['授受的方向', 'くださる＝对方为我方做；いただく＝我方承蒙对方做。', '先圈动作是谁做的，再确认主语。'],
+    ];
+    const card = g => {
+      const d = (window.GDETAIL || {})[g.id] || {};
+      return `<details class="fc-topic"><summary><b class="jp">${esc(g.pattern)}</b><span>${g.isCategory ? '文法题型方向' : '历史正确项 ' + g.T + ' 次'}</span></summary>
+        <div class="fc-body"><p>${esc(g.meaning)}</p>${d.jx ? `<p><b>接续</b> ${esc(d.jx)}</p>` : ''}
+          <p class="jp">${esc(g.example)}</p>${d.pit ? `<p><b>易错点</b> ${esc(d.pit)}</p>` : ''}
+          <div class="row"><button type="button" class="btn ghost sm" data-gl="${esc(g.id)}">看讲解与例题</button>${E.questionsFor(g.id).length ? `<button type="button" class="btn sm" data-rapid="${esc(g.id)}">测这个考点</button>` : ''}</div>
+        </div></details>`;
+    };
+    $('#pbody').innerHTML = `
+      <div class="card"><h2>文法速背 · 先背，再遮答案测</h2>
+        <p>每条先回忆「意思＋接续」，再展开核对。历史次数用于排顺序，具体题目以考场为准。</p>
+        <div class="row"><button type="button" class="btn" data-rapid="all">测 6 个候选</button><button type="button" class="btn ghost" data-rapid="skills">测敬语与语气</button></div></div>
+      <div class="card"><h2>6 个历史高频候选</h2>${picks.map(card).join('')}</div>
+      <div class="card"><h2>3 组临场辨析</h2>${contrast.map(([name, meaning, clue]) => `<details class="fc-topic"><summary><b>${name}</b></summary><div class="fc-body"><p>${meaning}</p><p>${clue}</p></div></details>`).join('')}</div>
+      <div class="card"><h2>再补常见考法</h2>${focus.map(card).join('')}<p><a href="#" data-go="predict:forecast">查看完整 12 月预测与依据 →</a></p></div>`;
+    bindGo('#pbody');
+    $$('#pbody [data-rapid]').forEach(button => button.onclick = () => {
+      const id = button.dataset.rapid;
+      const ids = id === 'all' ? picks.map(g => g.id) : id === 'skills' ? focus.map(g => g.id) : [id];
+      const exam = E.buildForecastQuiz(ids, qstats);
+      if (exam.length) startExam('core', null, '考前文法速测', exam);
+    });
+  }
+
   const ONOMATOPE_GROUPS = [
   [
     "情绪与心理",
@@ -2122,7 +2119,7 @@ ${lines}
     <div class="card"><h2>数据管理</h2><p class="muted">学习记录只保存在这台手机的浏览器里。换手机或清理浏览器数据之前，请先导出备份。</p>
       <div class="row"><button class="btn ghost" id="bkOut">导出备份</button><button class="btn ghost" id="bkIn">导入备份</button><button class="btn ghost" id="bkReset">清空全部记录</button></div></div>`;
     bindG('#gbody'); bindMastered('#gbody');
-    const KEYS = ['mastered', 'history', 'wrong', 'srs', 'qstats', 'fixed', 'wrongLog', 'sprint', 'aiNotes', 'vstats', 'passIn', 'packs', 'heatOverride', 'params', 'tierOpen'];
+    const KEYS = ['mastered', 'history', 'wrong', 'srs', 'qstats', 'fixed', 'wrongLog', 'sprint', 'aiNotes', 'vstats', 'passIn', 'sprintDiagnostic', 'packs', 'heatOverride', 'params', 'tierOpen'];
     $('#bkOut').onclick = () => { const d = {}; KEYS.forEach(k => d[k] = E.load(k, null)); copyText(JSON.stringify(d), '备份已复制到剪贴板，请粘贴保存到备忘录或者发给自己'); };
     $('#bkIn').onclick = () => { const t = prompt('粘贴备份内容：'); if (!t) return; try { const d = JSON.parse(t); KEYS.forEach(k => { if (d[k] != null) E.save(k, d[k]); }); location.reload(); } catch (e) { alert('备份格式不对'); } };
     $('#bkReset').onclick = () => { if (confirm('确定清空全部学习记录？清空后无法恢复。')) { KEYS.forEach(k => { try { localStorage.removeItem('n1_' + k); } catch (e) {} }); location.reload(); } };
@@ -2130,6 +2127,13 @@ ${lines}
 
   /* ---------- 启动 ---------- */
   let start = 'home'; try { start = localStorage.getItem('n1_tab') || 'home'; } catch (e) {}
+  const diagnosticMatch = /^#diagnostic=(\d+),(\d+),(\d+)$/.exec(location.hash);
+  if (diagnosticMatch) {
+    const values = diagnosticMatch.slice(1).map(Number);
+    if (values.every((value, index) => value <= [25, 19, 22][index])) E.save('sprintDiagnostic', values);
+    window.history.replaceState(null, '', location.pathname + location.search);
+    start = 'home';
+  }
   show(start);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
