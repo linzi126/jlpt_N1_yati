@@ -55,6 +55,8 @@ tr.cp1 td{background:var(--oks);font-weight:700}#plan td{font-size:14px}#plan .c
 .seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:4px 0 10px}.seg button{flex:1;font:inherit;font-weight:700;padding:9px;border:0;background:var(--card);color:var(--muted);cursor:pointer}.seg button.on{background:var(--acc);color:#fff}
 .tl{display:flex;height:30px;border-radius:8px;overflow:hidden;margin-top:6px}.tl i{font-style:normal;color:#fff;font-size:12.5px;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
 .tlx{position:relative;height:18px;font-size:11.5px;color:var(--muted);margin-bottom:6px}.tlx span{position:absolute;transform:translateX(-50%)}.tlx span:first-child{transform:none}.tlx span:last-child{transform:none}
+.dt td{padding:8px 4px;vertical-align:middle;font-size:15px}.dt td.ck{width:6.8em;font-size:14px}.dt tr.blk td:first-child{width:auto}.dt small{display:block;font-size:11.5px;color:var(--muted);font-weight:400}.dt td>small{display:inline;margin-left:4px}.dt .qn2{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.dt .min{text-align:right;font-weight:700;width:2.6em;color:var(--muted)}
+.dt tr.blk td{background:var(--soft);font-weight:700;font-size:14px;color:var(--acc);border-bottom:0;padding-top:10px}.dt tr.ln td{font-size:13.5px;padding:5px 4px;background:var(--oks);border-bottom:0}.dt tr.ln.red td{background:var(--accs)}
 .fam td:first-child{width:30%;font-weight:700;word-break:keep-all}.fam td{font-size:14px}
 </style>
 </head>
@@ -98,24 +100,23 @@ tr.cp1 td{background:var(--oks);font-weight:700}#plan td{font-size:14px}#plan .c
   </div>
 
   <div id="planDet" style="display:none">
-  <table id="plan" class="plantbl">
-    <tr><th>钟点</th><th>做什么</th><th class="num">题号（题数）</th></tr>
-    <tr data-a="0" data-b="12"><td class="t"><span class="ck"></span><div class="mm">第 0→12 分</div></td><td><b>文字・語彙</b>（每题 20–30 秒）<div class="muted">問題1 漢字読み 1–6 · 問題2 文脈規定 7–13 · 問題3 言い換え 14–19 · 問題4 用法 20–25</div></td><td class="num">1–25<div class="mm">25 题</div></td></tr>
-    <tr class="cp1" data-a="12"><td class="t"><span class="ck"></span><div class="mm">第 12 分</div></td><td colspan="2">✔ 词汇必须结束。没思路的已经选了一个，往下走</td></tr>
-    <tr data-a="12" data-b="19"><td class="t"><span class="ck"></span><div class="mm">第 12→19 分</div></td><td><b>問題5 文法形式</b>（每题约 40 秒）<div class="muted">先看接续，再看语义逻辑</div></td><td class="num">26–35<div class="mm">10 题</div></td></tr>
-    <tr data-a="19" data-b="25"><td class="t"><span class="ck"></span><div class="mm">第 19→25 分</div></td><td><b>問題6 並べ替え</b>（总共 6 分，单题最多 90 秒）<div class="muted">先拼固定块，答 ★ 那一格</div></td><td class="num">36–40<div class="mm">5 题</div></td></tr>
-    <tr class="cp1" data-a="25"><td class="t"><span class="ck"></span><div class="mm">第 25 分</div></td><td colspan="2">✔ 排序必须结束。卡住的选一个，做记号</td></tr>
-    <tr data-a="25" data-b="30"><td class="t"><span class="ck"></span><div class="mm">第 25→30 分</div></td><td><b>問題7 文章の文法</b>（每题约 75 秒）<div class="muted">只看空格前后一两句，不反复通读</div></td><td class="num">41–44<div class="mm">4 题</div></td></tr>
-    <tr class="cp1" data-a="30"><td class="t"><span class="ck"></span><div class="mm">第 30 分</div></td><td colspan="2">🎯 目标：开始读解</td></tr>
-    <tr data-a="30" data-b="35"><td class="t"><span class="ck"></span><div class="mm">第 30→35 分</div></td><td><b>問題13 情報検索</b>（最容易得分）<div class="muted">圈出条件，最后看「ただし・※・なお」</div></td><td class="num">65–66<div class="mm">2 题</div></td></tr>
-    <tr class="cp" data-a="35"><td class="t"><span class="ck"></span><div class="mm">第 35 分</div></td><td colspan="2">⛔ 红线：此时还在做语言知识的话，空着的全部猜一个涂上，立刻进读解</td></tr>
-    <tr data-a="35" data-b="47"><td class="t"><span class="ck"></span><div class="mm">第 35→47 分</div></td><td><b>問題8 短文</b>（4 篇，每篇约 3 分）</td><td class="num">45–48<div class="mm">4 题</div></td></tr>
-    <tr data-a="47" data-b="67"><td class="t"><span class="ck"></span><div class="mm">第 47→67 分</div></td><td><b>問題9 中文</b>（3 篇，每篇约 6–7 分）<div class="muted">先读问题，一段答一问；到 7 分钟就猜一个，去下一篇</div></td><td class="num">49–56<div class="mm">8 题</div></td></tr>
-    <tr data-a="67" data-b="79"><td class="t"><span class="ck"></span><div class="mm">第 67→79 分</div></td><td><b>問題10 長文</b>（1 篇）<div class="muted">先看最后一问，主旨在最后一段</div></td><td class="num">57–59<div class="mm">3 题</div></td></tr>
-    <tr data-a="79" data-b="89"><td class="t"><span class="ck"></span><div class="mm">第 79→89 分</div></td><td><b>問題11 統合理解</b>（A・B 两篇）<div class="muted">每个选项分别去 A、B 里核对</div></td><td class="num">60–61<div class="mm">2 题</div></td></tr>
-    <tr data-a="89" data-b="103"><td class="t"><span class="ck"></span><div class="mm">第 89→103 分</div></td><td><b>問題12 主張理解</b>（最难，放最后）<div class="muted">主张在最后一段，「確かに～。しかし」后半句</div></td><td class="num">62–64<div class="mm">3 题</div></td></tr>
-    <tr class="cp" data-a="103"><td class="t"><span class="ck"></span><div class="mm">第 103 分</div></td><td colspan="2">⛔ 停下新题，所有空着的题全部涂上</td></tr>
-    <tr data-a="103" data-b="110"><td class="t"><span class="ck"></span><div class="mm">第 103→110 分</div></td><td colspan="2">补漏：回看做了记号的题 → <b>最后 3 分钟逐题核对答题卡题号</b></td></tr>
+  <table id="plan" class="plantbl dt">
+    <tr class="blk"><td colspan="3">① 语言知识 · 30 分 · 44 题</td><td class="num">1–44</td></tr>
+    <tr data-a="0" data-b="12"><td class="t ck"></td><td>文字・語彙</td><td class="qn2">1–25<small>25 题</small></td><td class="min">12′</td></tr>
+    <tr data-a="12" data-b="19"><td class="t ck"></td><td>文法形式</td><td class="qn2">26–35<small>10 题</small></td><td class="min">7′</td></tr>
+    <tr data-a="19" data-b="25"><td class="t ck"></td><td>並べ替え <small>每题≤90″</small></td><td class="qn2">36–40<small>5 题</small></td><td class="min">6′</td></tr>
+    <tr data-a="25" data-b="30"><td class="t ck"></td><td>文章の文法</td><td class="qn2">41–44<small>4 题</small></td><td class="min">5′</td></tr>
+    <tr class="ln" data-a="30"><td class="t ck"></td><td colspan="3">🎯 进读解（<b>最晚 +5 分</b>）</td></tr>
+    <tr class="blk"><td colspan="3">② 读解 · 73 分 · 22 题</td><td class="num">45–66</td></tr>
+    <tr data-a="30" data-b="35"><td class="t ck"></td><td>情報検索</td><td class="qn2">65–66<small>2 题</small></td><td class="min">5′</td></tr>
+    <tr data-a="35" data-b="47"><td class="t ck"></td><td>短文</td><td class="qn2">45–48<small>4 题</small></td><td class="min">12′</td></tr>
+    <tr data-a="47" data-b="67"><td class="t ck"></td><td>中文 <small>每篇≤7′</small></td><td class="qn2">49–56<small>8 题</small></td><td class="min">20′</td></tr>
+    <tr data-a="67" data-b="79"><td class="t ck"></td><td>長文</td><td class="qn2">57–59<small>3 题</small></td><td class="min">12′</td></tr>
+    <tr data-a="79" data-b="89"><td class="t ck"></td><td>統合理解</td><td class="qn2">60–61<small>2 题</small></td><td class="min">10′</td></tr>
+    <tr data-a="89" data-b="103"><td class="t ck"></td><td>主張理解</td><td class="qn2">62–64<small>3 题</small></td><td class="min">14′</td></tr>
+    <tr class="ln red" data-a="103"><td class="t ck"></td><td colspan="3">⛔ 停新题，空的全部涂上</td></tr>
+    <tr class="blk"><td colspan="4">③ 补漏 · 7 分</td></tr>
+    <tr data-a="103" data-b="110"><td class="t ck"></td><td colspan="2">回看记号题 → 最后 3 分核对答题卡</td><td class="min">7′</td></tr>
   </table>
   <p class="muted">题号按 2025 年 7 月的结构（共 66 题），当天以试卷为准。这是时间预算，不用精确到每一分钟；关键是红线那几行。</p>
   </div>
