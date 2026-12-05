@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>N1 压题系统</title>
+<meta name="description" content="2026年12月 JLPT N1 押题、模拟、复习与考场策略">
+<meta name="theme-color" content="#b3261e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css?v=22">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>N1 压题系统</h1>
+    <span class="sub" id="examName"></span>
+  </div>
+  <a class="cram-link" href="index.html">🕘 回考场版</a>
+  <a class="cram-link" href="cram.html">📖 考前速览</a>
+  <div class="countdown" id="countdown"></div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="home" class="on"><span class="ic">🔥</span>冲刺</button>
+  <button data-tab="predict"><span class="ic">◎</span>速背</button>
+  <button data-tab="exam"><span class="ic">✎</span>练习</button>
+  <button data-tab="review"><span class="ic">↻</span>复习</button>
+  <button data-tab="guide"><span class="ic">⚑</span>对策</button>
+</nav>
+
+<main>
+  <section id="tab-home" class="tab on"></section>
+  <section id="tab-predict" class="tab"></section>
+  <section id="tab-exam" class="tab"></section>
+  <section id="tab-review" class="tab"></section>
+  <section id="tab-guide" class="tab"></section>
+  <footer class="foot">出题概率根据历年数据、回忆版和 AI 判断估计，没有人能提前知道真题。题库都是原创练习题。</footer>
+</main>
+<div id="sheet" class="sheet" aria-modal="true" role="dialog"><div class="sheet-body" id="sheetBody"></div></div>
+<div id="print"></div>
+
+<script src="js/data.js?v=16"></script>
+<script src="js/data-extra.js"></script>
+<script src="js/data-reading.js"></script>
+<script src="js/data-judge.js"></script>
+<script src="js/data-core.js"></script>
+<script src="js/data-vocab.js"></script>
+<script src="js/data-recent.js"></script>
+<script src="js/data-paper.js"></script>
+<script src="js/data-why.js"></script>
+<script src="js/data-frozen.js"></script>
+<script src="js/listen-audio.js"></script>
+<script src="js/engine.js?v=27"></script>
+<script src="js/app.js?v=27"></script>
+</body>
+</html>
