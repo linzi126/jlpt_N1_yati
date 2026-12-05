@@ -51,7 +51,10 @@ nav.bottom .ic{font-size:20px;line-height:1.2}nav.bottom .on{color:var(--acc);bo
 .score{position:sticky;top:0;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:700}
 .score button{font:inherit;font-size:13px;font-weight:400;padding:4px 10px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
 .startbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 10px}.startbar button{font:inherit;padding:6px 14px;border-radius:16px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}.startbar button.on{background:var(--acc);color:#fff;border-color:var(--acc)}.startbar input{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
-tr.cp1 td{background:var(--oks);font-weight:700}#plan td{font-size:14px}#plan .ck{color:var(--acc)}#plan .mm{font-size:12px;color:var(--muted);font-weight:400}#plan td:first-child{width:5.6em}
+tr.cp1 td{background:var(--oks);font-weight:700}#plan td{font-size:14px}#plan .ck,.plantbl .ck{color:var(--acc)}.plantbl td{font-size:14px}.plantbl td:first-child{width:5.6em}.plantbl .mm,#plan .mm{font-size:12px;color:var(--muted);font-weight:400}#plan td:first-child{width:5.6em}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:4px 0 10px}.seg button{flex:1;font:inherit;font-weight:700;padding:9px;border:0;background:var(--card);color:var(--muted);cursor:pointer}.seg button.on{background:var(--acc);color:#fff}
+.tl{display:flex;height:30px;border-radius:8px;overflow:hidden;margin-top:6px}.tl i{font-style:normal;color:#fff;font-size:12.5px;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.tlx{position:relative;height:18px;font-size:11.5px;color:var(--muted);margin-bottom:6px}.tlx span{position:absolute;transform:translateX(-50%)}.tlx span:first-child{transform:none}.tlx span:last-child{transform:none}
 .fam td:first-child{width:30%;font-weight:700;word-break:keep-all}.fam td{font-size:14px}
 </style>
 </head>
@@ -70,7 +73,32 @@ tr.cp1 td{background:var(--oks);font-weight:700}#plan td{font-size:14px}#plan .c
     <button type="button" data-s="09:20">9:20</button><button type="button" data-s="09:25">9:25</button><button type="button" data-s="09:30">9:30</button>
     <label>其他 <input type="time" id="startIn" value="09:30"></label>
   </div>
-  <table id="plan">
+  <div class="seg" id="planSeg"><button type="button" data-v="sum" class="on">概要版</button><button type="button" data-v="det">详细版</button></div>
+
+  <div id="planSum">
+    <div class="tl">
+      <i style="width:10.9%;background:#6b8fd6">词汇</i><i style="width:16.4%;background:#8a6bd6">文法</i><i style="width:66.4%;background:var(--ok)">读解 73 分</i><i style="width:6.3%;background:var(--muted)">查</i>
+    </div>
+    <div class="tlx"><span>0</span><span style="left:10.9%">12</span><span style="left:27.3%">30</span><span style="right:0">110</span></div>
+    <table class="plantbl" id="planSumT">
+      <tr><th>钟点</th><th>做什么</th><th class="num">题号（题数）</th></tr>
+      <tr data-a="0" data-b="30"><td class="t"><span class="ck"></span><div class="mm">30 分</div></td><td><b>① 语言知识</b><div class="mm">词汇 12 → 文法形式 7 → 排序 6 → 文章文法 5</div></td><td class="num">1–44<div class="mm">44 题</div></td></tr>
+      <tr data-a="30" data-b="103"><td class="t"><span class="ck"></span><div class="mm">73 分</div></td><td><b>② 读解</b><div class="mm">情報検索 5 → 短文 12 → 中文 20 → 長文 12 → 統合 10 → 主張 14</div></td><td class="num">45–66<div class="mm">22 题</div></td></tr>
+      <tr data-a="103" data-b="110"><td class="t"><span class="ck"></span><div class="mm">7 分</div></td><td><b>③ 补漏・核对答题卡</b></td><td class="num">—</td></tr>
+    </table>
+    <h3>只看这 5 个时刻</h3>
+    <table class="plantbl">
+      <tr class="cp1" data-a="12"><td class="t"><span class="ck"></span><div class="mm">第 12 分</div></td><td colspan="2">词汇做完</td></tr>
+      <tr class="cp1" data-a="25"><td class="t"><span class="ck"></span><div class="mm">第 25 分</div></td><td colspan="2">排序做完</td></tr>
+      <tr class="cp1" data-a="30"><td class="t"><span class="ck"></span><div class="mm">第 30 分</div></td><td colspan="2">🎯 开始读解（目标）</td></tr>
+      <tr class="cp" data-a="35"><td class="t"><span class="ck"></span><div class="mm">第 35 分</div></td><td colspan="2">⛔ 必须进读解（红线），空的先猜</td></tr>
+      <tr class="cp" data-a="103"><td class="t"><span class="ck"></span><div class="mm">第 103 分</div></td><td colspan="2">⛔ 停新题，空的全部涂上</td></tr>
+    </table>
+    <p class="muted">每一大题的时间、题号、做法 → 点上面的「详细版」。</p>
+  </div>
+
+  <div id="planDet" style="display:none">
+  <table id="plan" class="plantbl">
     <tr><th>钟点</th><th>做什么</th><th class="num">题号（题数）</th></tr>
     <tr data-a="0" data-b="12"><td class="t"><span class="ck"></span><div class="mm">第 0→12 分</div></td><td><b>文字・語彙</b>（每题 20–30 秒）<div class="muted">問題1 漢字読み 1–6 · 問題2 文脈規定 7–13 · 問題3 言い換え 14–19 · 問題4 用法 20–25</div></td><td class="num">1–25<div class="mm">25 题</div></td></tr>
     <tr class="cp1" data-a="12"><td class="t"><span class="ck"></span><div class="mm">第 12 分</div></td><td colspan="2">✔ 词汇必须结束。没思路的已经选了一个，往下走</td></tr>
@@ -90,6 +118,7 @@ tr.cp1 td{background:var(--oks);font-weight:700}#plan td{font-size:14px}#plan .c
     <tr data-a="103" data-b="110"><td class="t"><span class="ck"></span><div class="mm">第 103→110 分</div></td><td colspan="2">补漏：回看做了记号的题 → <b>最后 3 分钟逐题核对答题卡题号</b></td></tr>
   </table>
   <p class="muted">题号按 2025 年 7 月的结构（共 66 题），当天以试卷为准。这是时间预算，不用精确到每一分钟；关键是红线那几行。</p>
+  </div>
   <div class="note"><b>如果 35 分才进读解</b>（晚了 5 分钟）：读解照表顺序做，从后面扣回来——長文 12→10 分、主張 14→12 分、补漏 7→6 分。<b>不要</b>从中文里扣，中文题数最多（8 题）。</div>
   <div class="ok" style="margin-top:8px"><b>如果 25 分就做完了语言知识</b>：直接进读解，多出来的 5 分钟给中文。</div>
 </section>
@@ -416,7 +445,7 @@ tr.cp1 td{background:var(--oks);font-weight:700}#plan td{font-size:14px}#plan .c
   function hm(m) { m = ((m % 1440) + 1440) % 1440; return Math.floor(m / 60) + ":" + ("0" + (m % 60)).slice(-2); }
   function setStart(v) {
     var p = /^(\d{1,2}):(\d{2})$/.exec(v || ""); if (!p) return; var s = +p[1] * 60 + +p[2];
-    var rows = document.querySelectorAll("#plan tr[data-a]");
+    var rows = document.querySelectorAll(".plantbl tr[data-a]");
     for (var i = 0; i < rows.length; i++) { var a = +rows[i].getAttribute("data-a"), b = rows[i].getAttribute("data-b");
       rows[i].querySelector(".ck").textContent = b == null ? hm(s + a) : hm(s + a) + "–" + hm(s + +b); }
     var bs = sb.querySelectorAll("button"); for (var j = 0; j < bs.length; j++) bs[j].classList.toggle("on", bs[j].getAttribute("data-s") === v);
@@ -427,6 +456,11 @@ tr.cp1 td{background:var(--oks);font-weight:700}#plan td{font-size:14px}#plan .c
   si.onchange = function () { setStart(si.value); };
   var st = "09:30"; try { st = localStorage.getItem("n1_start") || st; } catch (e) {}
   setStart(st);
+  var seg = document.getElementById("planSeg");
+  function setView(v) { document.getElementById("planSum").style.display = v === "det" ? "none" : ""; document.getElementById("planDet").style.display = v === "det" ? "" : "none"; var bs = seg.querySelectorAll("button"); for (var k = 0; k < bs.length; k++) bs[k].classList.toggle("on", bs[k].getAttribute("data-v") === v); try { localStorage.setItem("n1_planview", v); } catch (e) {} }
+  seg.onclick = function (e) { var b = e.target.closest && e.target.closest("button[data-v]"); if (b) setView(b.getAttribute("data-v")); };
+  var pv = "sum"; try { pv = localStorage.getItem("n1_planview") || pv; } catch (e) {}
+  setView(pv);
   // 倒计时
   var t = new Date('2026-12-06T00:00:00+08:00') - new Date();
   if (t > 0) document.getElementById('cd').textContent = '明天开考 · 言語知識・読解 110 分 ＋ 聴解 约 55 分 · 开考时间以准考证为准';
