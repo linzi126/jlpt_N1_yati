@@ -77,12 +77,16 @@
     const [k, v] = act.split(':');
     if (k === 'exam') { show('exam'); startExam(v, null, { predict: '压题卷', random: '随机卷', wrong: '错题卷' }[v]); }
     else if (k === 'only') { show('exam'); startExam('predict', v.split(','), { grammar: '文法专项', 'grammar,order,passage': '文法专项', 'reading,longread': '读解专项', longread: '中文・長文・統合・主張' }[v] || '文字词汇专项'); }
+    else if (k === 'final') {
+      const reading = v === 'reading';
+      const exam = E.buildFinalDrill(v, qstats);
+      startExam('core', null, reading ? '读解 25 分钟限时短测' : '文法 15 分钟排查', exam, { limit: reading ? 25 : 15, drill: v });
+    }
     else if (k === 'listen') { eSub = 'listen'; lsState = null; show('exam'); }
     else if (k === 'vocab') { show('predict', 'vocab'); vQuiz('open'); }
     else if (k === 'paper') {
       const P = window.PAPER_2612; if (!P) return;
-      show('exam'); startExam('paper', null, P.title, E.buildPaper(P));
-      exam.limit = P.minutes * 60; exam.isPaper = true;
+      show('exam'); startExam('paper', null, P.title, E.buildPaper(P), { limit: P.minutes });
     }
     else if (k === 'core') {
       const r = E.buildCoreQuiz(qstats, mastered, v);
@@ -121,12 +125,12 @@
         <h2>考前半天 · 笔试冲刺</h2>
         <p><b>先补文法，再稳读解，最后回收词汇错题。</b>今天练能迁移到新题的判断方法：接续、原文证据、固定搭配。</p>
         ${Array.isArray(diagnostic) && diagnostic.length === 3 ? `<div class="row">${labels.map(([label, total], i) => `<span class="tag ${i === 1 ? 'warn' : ''}">${label} ${esc(diagnostic[i])}/${total}</span>`).join('')}</div><p class="muted sm">12 月 5 日 · 2025 年 7 月练习结果</p>` : ''}
-        <div class="row"><button type="button" class="btn" data-go="predict:rapid">开始速背与测验</button><button type="button" class="btn ghost" data-go="guide:sprint110">考场时间表</button></div>
+        <div class="row"><button type="button" class="btn" data-act="final:grammar">开始 15 分钟文法排查</button><button type="button" class="btn ghost" data-go="predict:rapid">考点速背</button><button type="button" class="btn ghost" data-go="guide:sprint110">考场时间表</button></div>
       </div>
       <div class="card">
         <h2>剩余 150 分钟这样用</h2>
-        <div class="tip"><h3>70 分钟 · 文法</h3><p>25 分钟背 6 个历史频次候选，20 分钟辨接续、语气和授受，25 分钟做新题并回看错因。练到能说出「为什么排除另外几个选项」。</p><button type="button" class="btn ghost sm" data-go="predict:rapid">打开文法速背</button></div>
-        <div class="tip"><h3>40 分钟 · 读解</h3><p>25 分钟限时做信息检索、短文和一篇中文。剩下 15 分钟只回看误选项：是哪句证据、哪个主体、哪条条件不对。</p><button type="button" class="btn ghost sm" data-act="only:reading,longread">做读解专项</button></div>
+        <div class="tip"><h3>70 分钟 · 文法</h3><p>先做 15 分钟排查，到时自动交卷，分清是句型填空、排序还是篇章接续拖分。再用 20 分钟订正，20 分钟速背易混搭配，15 分钟重做错题。</p><button type="button" class="btn ghost sm" data-go="predict:rapid">打开文法速背</button></div>
+        <div class="tip"><h3>40 分钟 · 读解</h3><p>用 25 分钟限时短测，依次做信息检索、短文、中文，到时自动交卷。剩下 15 分钟只回看误选项：是哪句证据、哪个主体、哪条条件不对。</p><button type="button" class="btn ghost sm" data-act="final:reading">开始 25 分钟读解短测</button></div>
         <div class="tip"><h3>25 分钟 · 词汇</h3><p>先重做词汇错题，再背「词＋动词或助词」，例如 見込みがある、暗礁に乗り上げる。读音只复盘曾混淆的长音、促音和浊音。</p><button type="button" class="btn ghost sm" data-go="review:track">打开错题追踪</button></div>
         <div class="tip"><h3>15 分钟 · 收尾</h3><p>遮住答案回忆易混句型和三条读解提醒；确认准考证和路线。今晚留足睡眠。只剩 90 分钟就按文法 45、读解 25、词汇 15、收尾 5 分钟走。</p></div>
       </div>
@@ -1008,7 +1012,7 @@
   /* ================= 做题 ================= */
   let exam = null, examMode = '', examStart = 0, eSub = 'mock';
   function renderExamTab() {
-    if (exam) return renderExam();
+    if (exam) return renderExam(exam.graded);
     $('#tab-exam').innerHTML = subtabs(eSub, [['mock', '模拟卷'], ['listen', '听解练习'], ['pack', 'AI 题包']]) + '<div id="ebody"></div>';
     bindSub('#tab-exam', s => { eSub = s; Player.stop(); renderExamTab(); });
     ({ mock: eMock, listen: eListen, pack: ePack })[eSub]();
@@ -1049,8 +1053,11 @@
     bindGo('#ebody');
     $$('#ebody [data-only]').forEach(b => b.onclick = () => startExam('predict', b.dataset.only.split(','), b.querySelector('b').textContent + '专项'));
   }
-  function startExam(mode, only, label, prebuilt) {
-    examMode = mode; exam = prebuilt || E.buildExam(mode, only); exam.label = label; exam.only = only; examStart = Date.now();
+  function startExam(mode, only, label, prebuilt, options = {}) {
+    examMode = mode; exam = prebuilt || E.buildExam(mode, only); exam.label = label; exam.only = only;
+    exam.limit = options.limit ? options.limit * 60 : 0;
+    exam.drill = options.drill;
+    examStart = Date.now();
     if (!exam.length) { alert('没有可出的题'); exam = null; return; }
     eSub = 'mock'; $$('.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-exam')); $$('#tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === 'exam'));
     renderExam(); window.scrollTo(0, 0);
@@ -1073,7 +1080,7 @@
   function renderExam(graded) {
     let no = 0;
     const total = exam.reduce((s, x) => s + x.qs.length, 0);
-    $('#tab-exam').innerHTML = `<div class="examtop"><b>${esc(exam.label)}</b><span class="muted" id="answered">0/${total}</span><span class="muted" id="timer"></span></div>` + exam.map((sec, si) => `
+    $('#tab-exam').innerHTML = `<div class="examtop"><b>${esc(exam.label)}</b><span class="muted" id="answered">0/${total}</span><span class="muted" id="timer">${exam.limit && !graded ? '剩余 ' + (exam.limit / 60) + ':00' : ''}</span></div>` + exam.map((sec, si) => `
       <div class="card"><h2 class="jp">${sec.title}</h2><p class="muted jp">${sec.inst}</p>
       ${sec.qs.map((q, qi) => { no++; return `${preHTML(q)}
         <div class="q" id="q${no}">
@@ -1094,11 +1101,15 @@
     renderExam._t = setInterval(() => {
       const el = $('#timer'); if (!el || !exam) return clearInterval(renderExam._t);
       const s = Math.floor((Date.now() - examStart) / 1000);
-      if (exam.limit) { // 押题卷：倒计时
+      if (exam.limit) {
         const left = exam.limit - s, m = Math.floor(Math.abs(left) / 60), ss = String(Math.abs(left) % 60).padStart(2, '0');
         el.textContent = left >= 0 ? `剩余 ${m}:${ss}` : `超时 ${m}:${ss}`;
         el.classList.toggle('late', left < 600);
-        if (left <= 0 && !exam.timeUp) { exam.timeUp = true; alert('110 分钟到了。考场上这时会收卷，可以交卷看结果，也可以继续做完。'); }
+        if (left <= 0 && !exam.timeUp) {
+          exam.timeUp = true;
+          if (exam.drill) { gradeExam(); return; }
+          alert('110 分钟到了。考场上这时会收卷，可以交卷看结果，也可以继续做完。');
+        }
       } else el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     }, 1000);
   }
@@ -1115,6 +1126,8 @@
   }
   document.addEventListener('click', e => { const a = e.target.closest('[data-gl]'); if (a) { e.preventDefault(); openGrammar(a.dataset.gl); } });
   function gradeExam() {
+    if (!exam || exam.graded) return;
+    exam.graded = true;
     clearInterval(renderExam._t);
     let correct = 0, total = 0; const per = {}, items = [];
     exam.forEach(sec => {
@@ -1141,13 +1154,34 @@
       partHTML = `<h3>估算得分</h3>${row('言語知識', lk)}${row('読解', rd)}
         <p class="muted sm">按正确率线性折算（官方用等化计分，这里只是参考）。两科合计 ${lk.sc + rd.sc}/120；要达到总分 100，聴解还需要约 ${Math.max(19, 100 - lk.sc - rd.sc)} 分。${exam.timeUp ? '<br>⚠ 这次超时了，考场上超时的部分不计分。' : ''}</p>`;
     }
+    let drillHTML = '';
+    if (exam.drill) {
+      const unanswered = items.filter(item => !item.p).length;
+      const [reviewFirst] = exam.slice().sort((a, b) => (per[b.title][1] - per[b.title][0]) - (per[a.title][1] - per[a.title][0]));
+      const nextStep = {
+        grammar: '回看空格前的词形、授受动作的主语，以及句末是在推测还是否定。',
+        order: '先找必连的两个词块，再把整句排好并数到 ★。',
+        passage: '并读空格前后句，把转折、因果或补充关系说出来。',
+        情報検索: '逐项核对资格、日期、费用和例外。',
+        短文: '找一句原文证据，核对选项是否偷换主体或把范围说大。',
+        中文: '每个错误选项标出和原文冲突的那一处，再换下一题。',
+      };
+      const advice = unanswered > 0
+        ? '先看哪些题来不及做。明天遇到卡住的题先标记，别让它挤掉后面能拿的分。'
+        : wrongN && reviewFirst
+          ? '优先订正「' + reviewFirst.title + '」。' + (nextStep[reviewFirst.title] || nextStep[reviewFirst.key] || '')
+          : '这轮全对。合上解析回忆关键搭配，再去练下一项。';
+      drillHTML = `<p><b>${exam.timeUp ? '时间到，已交卷' : '短测结果'}</b> · 答错 ${wrongN - unanswered} · 漏答 ${unanswered}</p><p class="muted">${esc(advice)}</p>`;
+    }
     const box = document.createElement('div'); box.className = 'card result';
     box.innerHTML = `<div class="result-h"><div><div class="muted">${esc(exam.label)}</div><div class="stat">${correct}<small> / ${total}</small></div></div><div class="ring" style="--p:${correct / total}"><span>${pct(correct / total)}</span></div></div>
       ${partHTML}
+      ${drillHTML}
       ${Object.entries(per).map(([k, v]) => `<div class="secrow"><span class="jp">${k}</span><div class="pbar"><i style="width:${v[0] / v[1] * 100}%"></i></div><span>${v[0]}/${v[1]}</span></div>`).join('')}
       <p class="muted">用时 ${Math.floor((Date.now() - examStart) / 60000)} 分钟。错题已加入「错题追踪」，重做答对后会从待重测移出。</p>
       <div class="row"><button class="btn" id="toPaper">回看试卷和解析</button>${wrongN ? `<button class="btn ghost" id="rtNow">重做 ${wrongN} 道错题</button>` : ''}</div>`;
-    $('#tab-exam').prepend(box); window.scrollTo(0, 0);
+    $('#tab-exam').prepend(box);
+    if ($('#tab-exam').classList.contains('on')) window.scrollTo(0, 0);
     const wk = items.filter(x => !x.ok).map(x => x.k);
     if (wrongN) $('#rtNow').onclick = () => startRetest(wk, '重测：' + exam.label);
     $('#toPaper').onclick = () => { exam = null; openHistory(history.length - 1); };

@@ -201,6 +201,49 @@
       return Object.assign({}, sec, { qs });
     }).filter(s => s.qs.length);
   };
+  /* 考前短测固定覆盖关键题型，同题型优先抽未做过的题。 */
+  E.buildFinalDrill = function (mode, qstats) {
+    const familiarity = (sec, question) => {
+      const key = E.qkey(sec, question);
+      if (!question.qs) return qstats[key]?.n || 0;
+      return question.qs.reduce((total, _, i) => total + (qstats[key + '#' + i]?.n || 0), 0);
+    };
+    const selected = new Set();
+    const choose = (sec, count, match = () => true) => {
+      const pool = window[E.SECMAP[sec]].filter(question => !question.paper && match(question));
+      const ordered = E.shuffle(pool).sort((a, b) => familiarity(sec, a) - familiarity(sec, b));
+      const keys = [...new Set(ordered.map(question => E.qkey(sec, question)))]
+        .filter(key => !selected.has(key)).slice(0, count);
+      keys.forEach(key => selected.add(key));
+      return keys;
+    };
+    if (mode === 'reading') {
+      const groups = [
+        ['情報検索', 'reading', choose('reading', 1, q => q.kind === '情報検索')],
+        ['短文', 'reading', choose('reading', 2, q => q.kind === '短文')],
+        ['中文', 'longread', choose('longread', 1, q => q.kind === '中文')],
+      ];
+      const sections = E.buildRetest([...selected]);
+      return groups.flatMap(([title, type, keys]) => {
+        const section = sections.find(item => item.key === type);
+        if (!section || !keys.length) return [];
+        const qs = keys.flatMap(key => section.qs.filter(q => q.key.split('#')[0] === key));
+        return qs.length ? [{ ...section, title, qs }] : [];
+      });
+    }
+    const clusters = [
+      ['keigo', 'jujyu'],
+      ['bunmatsu', 'nodewanai', 'monoka', 'youtoshinai'],
+      ['yougaanai', 'tsutsuaru', 'zunisumu'],
+      ['toatte', 'towaie', 'karaniwa', 'toshitemo'],
+    ];
+    for (const group of clusters) choose('grammar', 1, q => group.includes(q.g));
+    choose('grammar', 6 - selected.size);
+    choose('order', 2);
+    choose('passage', 1);
+    return E.buildRetest([...selected]);
+  };
+
   /* 同考点新题：按错题的考点（或题型）从题库里换别的题，不重复这些错题本身，优先没做过的题
    * 返回 { exam, total, sameG, unseen, short }，short = 找不到新题的错题数（建议让 AI 出类题） */
   E.buildSimilar = function (keys, qstats) {

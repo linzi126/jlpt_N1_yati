@@ -3,8 +3,8 @@
  * - 听力音频数据（js/listen-audio-data.js，约 2MB）安装时一起缓存，离线也能练听力
  * - 只缓存文件，不碰 localStorage 里的学习记录（成绩/错题/复习进度）
  * 改版后把 VERSION 改一下即可。 */
-const VERSION = 'n1-v26-final-sprint';
-const CORE = ['./', './index.html', './css/style.css?v=21', './js/data.js?v=16', './js/data-extra.js', './js/data-reading.js', './js/data-judge.js', './js/data-core.js', './js/data-vocab.js', './js/data-recent.js', './js/data-paper.js', './js/data-why.js', './js/data-frozen.js', './js/listen-audio.js', './js/engine.js?v=21', './js/app.js?v=26',
+const VERSION = 'n1-v27-timed-drills';
+const CORE = ['./', './index.html', './css/style.css?v=21', './js/data.js?v=16', './js/data-extra.js', './js/data-reading.js', './js/data-judge.js', './js/data-core.js', './js/data-vocab.js', './js/data-recent.js', './js/data-paper.js', './js/data-why.js', './js/data-frozen.js', './js/listen-audio.js', './js/engine.js?v=27', './js/app.js?v=27',
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 const LAZY = ['./js/listen-audio-data.js'];
 
